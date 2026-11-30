@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mello</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-state="idle" data-tab="tasks">
+    <!-- IDLE: tiny ring -->
+    <div id="idle-ring" class="idle-ring" aria-label="Mello - timer progress">
+      <svg viewBox="0 0 36 36" class="ring-svg">
+        <circle class="ring-track" cx="18" cy="18" r="15.5" />
+        <circle class="ring-progress" cx="18" cy="18" r="15.5" />
+      </svg>
+    </div>
+
+    <!-- HOVER GLANCE: pill -->
+    <div id="glance-pill" class="glance-pill" aria-label="Quick glance">
+      <span class="glance-timer">18:42</span>
+      <span class="glance-sep">·</span>
+      <span class="glance-next">Next 10:30</span>
+    </div>
+
+    <!-- FULL PANEL -->
+    <div id="panel" class="panel" role="application" aria-label="Mello panel">
+      <div class="panel-inner">
+        <!-- TASKS TAB -->
+        <div class="tab-view" data-tab-view="tasks">
+          <div class="tag-row">
+            <span class="tag tag-active">Task</span>
+            <span class="tag">#work</span>
+            <span class="tag">High</span>
+            <span class="tag">Tomorrow</span>
+          </div>
+
+          <div class="top-cards">
+            <div class="card timer-card">
+              <div class="mini-ring-wrap">
+                <svg viewBox="0 0 36 36" class="mini-ring">
+                  <circle class="ring-track" cx="18" cy="18" r="15.5" />
+                  <circle class="ring-progress" cx="18" cy="18" r="15.5" />
+                </svg>
+              </div>
+              <div class="timer-card-text">
+                <div class="timer-time">18:42</div>
+                <div class="timer-sub">Finish report</div>
+              </div>
+            </div>
+            <div class="card next-card">
+              <div class="next-label">Next · in 12 min</div>
+              <div class="next-title">Design review</div>
+              <button class="join-btn" type="button">Join call</button>
+            </div>
+          </div>
+
+          <div class="section-header">
+            <span class="section-title">TOP 3 TODAY</span>
+            <span class="section-meta">1 of 3 done</span>
+          </div>
+
+          <div class="card task-list">
+            <div class="task-row">
+              <button class="checkbox" type="button" aria-label="Complete Finish report"></button>
+              <div class="task-name">Finish report <span class="task-tag-inline">#work</span></div>
+              <span class="badge-focusing">Focusing</span>
+            </div>
+            <div class="task-row">
+              <button class="checkbox" type="button" aria-label="Complete Reply to Sara"></button>
+              <div class="task-name">Reply to Sara</div>
+              <span class="priority-med">Med</span>
+            </div>
+            <div class="task-row">
+              <button class="checkbox checked" type="button" aria-label="Reopen Review PR #214">
+                <svg viewBox="0 0 12 12" class="check-icon"><path d="M2.5 6.2L5 8.7L9.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="task-name done">Review PR #214</div>
+            </div>
+          </div>
+
+          <div class="bottom-chips">
+            <div class="card chip-card"><span class="chip-text">npm run build</span></div>
+            <div class="card chip-card chip-action"><span class="chip-text">Call Sara 5pm</span> <span class="chip-arrow">→</span> <span class="chip-action-label">Task</span></div>
+          </div>
+        </div>
+
+        <!-- FOCUS TAB -->
+        <div class="tab-view" data-tab-view="focus" hidden>
+          <div class="segment-control">
+            <button class="segment active" type="button">Focus 25</button>
+            <button class="segment" type="button">Short 5</button>
+            <button class="segment" type="button">Long 15</button>
+          </div>
+
+          <div class="focus-timer-wrap">
+            <svg viewBox="0 0 120 120" class="focus-ring">
+              <circle class="ring-track" cx="60" cy="60" r="54" />
+              <circle class="ring-progress focus-ring-progress" cx="60" cy="60" r="54" />
+            </svg>
+            <div class="focus-timer-center">
+              <div class="focus-time">18:42</div>
+              <div class="focus-session">Session 3 of 4</div>
+            </div>
+          </div>
+
+          <div class="linked-task">
+            <div class="linked-label">Linked task</div>
+            <div class="linked-name">Finish report</div>
+          </div>
+
+          <div class="focus-actions">
+            <button class="btn-primary" type="button">Pause</button>
+            <button class="btn-outline" type="button">Skip</button>
+          </div>
+
+          <div class="stats-row">
+            <div class="card stat-card">
+              <div class="stat-value">2h 05m</div>
+              <div class="stat-label">Focused today</div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-value">3 tasks</div>
+              <div class="stat-label">Completed today</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOTES TAB -->
+        <div class="tab-view" data-tab-view="notes" hidden>
+          <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input class="search-input" type="text" placeholder="Search notes" aria-label="Search notes" />
+          </div>
+          <div class="section-header"><span class="section-title">RECENT NOTES</span></div>
+          <div class="note-list">
+            <article class="card note-card">
+              <h3 class="note-title">Launch checklist</h3>
+              <p class="note-desc">Confirm pricing page copy, record the demo and email the beta list before Friday.</p>
+              <div class="note-footer">
+                <span class="note-tag">#work</span>
+                <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+              </div>
+            </article>
+            <article class="card note-card">
+              <h3 class="note-title">Drag to corner idea</h3>
+              <p class="note-desc">Drop a file on the corner and choose what it becomes: task, note or saved item.</p>
+              <div class="note-footer">
+                <span class="note-tag">#ideas</span>
+                <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+              </div>
+            </article>
+            <article class="card note-card">
+              <h3 class="note-title">Reading list</h3>
+              <p class="note-desc">Local-first software, CRDT basics, Tauri versus Electron.</p>
+              <div class="note-footer">
+                <span class="note-tag">#later</span>
+                <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- CALENDAR TAB -->
+        <div class="tab-view" data-tab-view="calendar" hidden>
+          <div class="cal-header">
+            <h2 class="cal-title">Today</h2>
+            <span class="cal-date">Sun 29 Nov</span>
+          </div>
+          <div class="date-strip">
+            <button class="date-cell active" type="button"><span class="date-day">S</span><span class="date-num">29</span></button>
+            <button class="date-cell" type="button"><span class="date-day">M</span><span class="date-num">30</span></button>
+            <button class="date-cell" type="button"><span class="date-day">T</span><span class="date-num">1</span></button>
+            <button class="date-cell" type="button"><span class="date-day">W</span><span class="date-num">2</span></button>
+            <button class="date-cell" type="button"><span class="date-day">T</span><span class="date-num">3</span></button>
+            <button class="date-cell" type="button"><span class="date-day">F</span><span class="date-num">4</span></button>
+            <button class="date-cell" type="button"><span class="date-day">S</span><span class="date-num">5</span></button>
+          </div>
+          <div class="timeline">
+            <div class="time-row">
+              <span class="time-label">09:30</span>
+              <div class="card event-card">
+                <div class="event-title">Standup</div>
+                <div class="event-sub">30 min</div>
+              </div>
+            </div>
+            <div class="time-row">
+              <span class="time-label">10:30</span>
+              <div class="card event-card event-active">
+                <div class="event-info">
+                  <div class="event-title">Design review</div>
+                  <div class="event-sub">In 12 min · Meet</div>
+                </div>
+                <button class="join-btn join-btn-sm" type="button">Join</button>
+              </div>
+            </div>
+            <div class="time-row">
+              <span class="time-label">13:00</span>
+              <div class="card event-card">
+                <div class="event-title">Focus block</div>
+                <div class="event-sub">Finish report</div>
+              </div>
+            </div>
+            <div class="time-row">
+              <span class="time-label">16:00</span>
+              <div class="card event-card">
+                <div class="event-title">1:1 with Sara</div>
+                <div class="event-sub">45 min</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLIPBOARD TAB -->
+        <div class="tab-view" data-tab-view="clipboard" hidden>
+          <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input class="search-input" type="text" placeholder="Search clipboard" aria-label="Search clipboard" />
+          </div>
+          <div class="section-header"><span class="section-title">PINNED</span></div>
+          <div class="clip-list">
+            <div class="card clip-card">
+              <div class="clip-info">
+                <div class="clip-title">hello@mello.app</div>
+                <div class="clip-meta">Email · pinned</div>
+              </div>
+              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+            </div>
+          </div>
+          <div class="section-header"><span class="section-title">RECENT</span></div>
+          <div class="clip-list">
+            <div class="card clip-card">
+              <div class="clip-info">
+                <div class="clip-title">npm run build</div>
+                <div class="clip-meta">Terminal · 2 min ago</div>
+              </div>
+              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+            </div>
+            <div class="card clip-card">
+              <div class="clip-info">
+                <div class="clip-title">Call Sara tomorrow 5pm</div>
+                <div class="clip-meta">Messages · 14 min ago</div>
+              </div>
+              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+            </div>
+            <div class="card clip-card">
+              <div class="clip-info">
+                <div class="clip-title">https://mello.app/pricing</div>
+                <div class="clip-meta">Browser · 1 hr ago</div>
+              </div>
+              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
+            </div>
+          </div>
+          <div class="privacy-note">
+            <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 118 0v3"/></svg>
+            <span>Copies from password managers are never saved.</span>
+          </div>
+        </div>
+
+        <!-- Bottom Nav -->
+        <nav class="bottom-nav" aria-label="Main navigation">
+          <button class="nav-item active" data-tab="tasks" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+            <span>Tasks</span>
+          </button>
+          <button class="nav-item" data-tab="focus" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M9 3h6"/></svg>
+            <span>Focus</span>
+          </button>
+          <button class="nav-item" data-tab="notes" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+            <span>Notes</span>
+          </button>
+          <button class="nav-item" data-tab="calendar" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            <span>Calendar</span>
+          </button>
+          <button class="nav-item" data-tab="clipboard" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V4a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
+            <span>Clipboard</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

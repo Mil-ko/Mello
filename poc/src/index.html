@@ -6,281 +6,456 @@
     <title>Mello</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body data-state="idle" data-tab="tasks">
-    <!-- IDLE: tiny ring -->
-    <div id="idle-ring" class="idle-ring" aria-label="Mello - timer progress">
-      <svg viewBox="0 0 36 36" class="ring-svg">
-        <circle class="ring-track" cx="18" cy="18" r="15.5" />
-        <circle class="ring-progress" cx="18" cy="18" r="15.5" />
-      </svg>
+  <body data-state="collapsed" data-tab="home">
+    <!-- Collapsed top-center rounded rectangle -->
+    <div id="pill" class="pill" role="button" tabindex="0" aria-label="Open Mello control center">
+      <span class="pill-eq" id="pill-eq" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </span>
+      <span class="pill-text" id="pill-text">Mello</span>
     </div>
 
-    <!-- HOVER GLANCE: pill -->
-    <div id="glance-pill" class="glance-pill" aria-label="Quick glance">
-      <span class="glance-timer">18:42</span>
-      <span class="glance-sep">·</span>
-      <span class="glance-next">Next 10:30</span>
-    </div>
-
-    <!-- FULL PANEL -->
-    <div id="panel" class="panel" role="application" aria-label="Mello panel">
+    <!-- Expanded floating control center (single window, single panel) -->
+    <main id="panel" class="panel" role="application" aria-label="Mello control center">
       <div class="panel-inner">
-        <!-- TASKS TAB -->
-        <div class="tab-view" data-tab-view="tasks">
-          <div class="tag-row">
-            <span class="tag tag-active">Task</span>
-            <span class="tag">#work</span>
-            <span class="tag">High</span>
-            <span class="tag">Tomorrow</span>
+        <!-- A. Top navigation bar -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button id="btn-apps" class="topbar-apps-btn" type="button" title="All Apps">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <rect x="2" y="2" width="5" height="5" rx="1.2" />
+                <rect x="9" y="2" width="5" height="5" rx="1.2" />
+                <rect x="2" y="9" width="5" height="5" rx="1.2" />
+                <rect x="9" y="9" width="5" height="5" rx="1.2" />
+              </svg>
+              <span>Apps</span>
+            </button>
+            <div class="topbar-active" id="topbar-active">
+              <span class="topbar-active-icon" id="topbar-active-icon"></span>
+              <span class="topbar-active-title" id="topbar-active-title">Home</span>
+            </div>
           </div>
 
-          <div class="top-cards">
-            <div class="card timer-card">
-              <div class="mini-ring-wrap">
-                <svg viewBox="0 0 36 36" class="mini-ring">
-                  <circle class="ring-track" cx="18" cy="18" r="15.5" />
-                  <circle class="ring-progress" cx="18" cy="18" r="15.5" />
+          <div class="topbar-right">
+            <button id="btn-search" class="top-icon-btn" type="button" title="Quick Search" aria-label="Search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="M16 16l4.5 4.5" />
+              </svg>
+            </button>
+
+            <div class="status-cluster">
+              <button id="btn-status" class="top-icon-btn status-btn" type="button" title="System healthy" aria-label="System status">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.8C8 19.2 5 15.5 5 11V6l7-3z" />
+                  <path d="M9.5 12l1.8 1.8 3.5-3.8" />
                 </svg>
-              </div>
-              <div class="timer-card-text">
-                <div class="timer-time">18:42</div>
-                <div class="timer-sub">Finish report</div>
-              </div>
-            </div>
-            <div class="card next-card">
-              <div class="next-label">Next · in 12 min</div>
-              <div class="next-title">Design review</div>
-              <button class="join-btn" type="button">Join call</button>
-            </div>
-          </div>
-
-          <div class="section-header">
-            <span class="section-title">TOP 3 TODAY</span>
-            <span class="section-meta">1 of 3 done</span>
-          </div>
-
-          <div class="card task-list">
-            <div class="task-row">
-              <button class="checkbox" type="button" aria-label="Complete Finish report"></button>
-              <div class="task-name">Finish report <span class="task-tag-inline">#work</span></div>
-              <span class="badge-focusing">Focusing</span>
-            </div>
-            <div class="task-row">
-              <button class="checkbox" type="button" aria-label="Complete Reply to Sara"></button>
-              <div class="task-name">Reply to Sara</div>
-              <span class="priority-med">Med</span>
-            </div>
-            <div class="task-row">
-              <button class="checkbox checked" type="button" aria-label="Reopen Review PR #214">
-                <svg viewBox="0 0 12 12" class="check-icon"><path d="M2.5 6.2L5 8.7L9.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
-              <div class="task-name done">Review PR #214</div>
-            </div>
-          </div>
 
-          <div class="bottom-chips">
-            <div class="card chip-card"><span class="chip-text">npm run build</span></div>
-            <div class="card chip-card chip-action"><span class="chip-text">Call Sara 5pm</span> <span class="chip-arrow">→</span> <span class="chip-action-label">Task</span></div>
-          </div>
-        </div>
+              <div class="battery-pill" id="battery-pill" title="Battery status" hidden>
+                <span class="battery-pct" id="battery-pct">50%</span>
+                <span class="battery-icon" aria-hidden="true">
+                  <span class="battery-fill" id="battery-fill"></span>
+                </span>
+              </div>
+            </div>
 
-        <!-- FOCUS TAB -->
-        <div class="tab-view" data-tab-view="focus" hidden>
-          <div class="segment-control">
-            <button class="segment active" type="button">Focus 25</button>
-            <button class="segment" type="button">Short 5</button>
-            <button class="segment" type="button">Long 15</button>
-          </div>
+            <button id="btn-quick-vol" class="top-icon-btn" type="button" title="Audio & Volume" aria-label="Volume">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 5L6 9H3v6h3l5 4V5z" />
+                <path d="M15.5 8.5a5 5 0 010 7" />
+                <path d="M18.5 6a8.5 8.5 0 010 12" />
+              </svg>
+            </button>
 
-          <div class="focus-timer-wrap">
-            <svg viewBox="0 0 120 120" class="focus-ring">
-              <circle class="ring-track" cx="60" cy="60" r="54" />
-              <circle class="ring-progress focus-ring-progress" cx="60" cy="60" r="54" />
-            </svg>
-            <div class="focus-timer-center">
-              <div class="focus-time">18:42</div>
-              <div class="focus-session">Session 3 of 4</div>
-            </div>
+            <button id="btn-close" class="top-icon-btn close-btn" type="button" title="Collapse to Mello bar (Esc)" aria-label="Collapse panel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
           </div>
+        </header>
 
-          <div class="linked-task">
-            <div class="linked-label">Linked task</div>
-            <div class="linked-name">Finish report</div>
-          </div>
+        <!-- B. Dynamic main content area -->
+        <div id="tab-host" class="tab-host"></div>
 
-          <div class="focus-actions">
-            <button class="btn-primary" type="button">Pause</button>
-            <button class="btn-outline" type="button">Skip</button>
-          </div>
-
-          <div class="stats-row">
-            <div class="card stat-card">
-              <div class="stat-value">2h 05m</div>
-              <div class="stat-label">Focused today</div>
-            </div>
-            <div class="card stat-card">
-              <div class="stat-value">3 tasks</div>
-              <div class="stat-label">Completed today</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- NOTES TAB -->
-        <div class="tab-view" data-tab-view="notes" hidden>
-          <div class="search-bar">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-            <input class="search-input" type="text" placeholder="Search notes" aria-label="Search notes" />
-          </div>
-          <div class="section-header"><span class="section-title">RECENT NOTES</span></div>
-          <div class="note-list">
-            <article class="card note-card">
-              <h3 class="note-title">Launch checklist</h3>
-              <p class="note-desc">Confirm pricing page copy, record the demo and email the beta list before Friday.</p>
-              <div class="note-footer">
-                <span class="note-tag">#work</span>
-                <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-              </div>
-            </article>
-            <article class="card note-card">
-              <h3 class="note-title">Drag to corner idea</h3>
-              <p class="note-desc">Drop a file on the corner and choose what it becomes: task, note or saved item.</p>
-              <div class="note-footer">
-                <span class="note-tag">#ideas</span>
-                <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-              </div>
-            </article>
-            <article class="card note-card">
-              <h3 class="note-title">Reading list</h3>
-              <p class="note-desc">Local-first software, CRDT basics, Tauri versus Electron.</p>
-              <div class="note-footer">
-                <span class="note-tag">#later</span>
-                <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-              </div>
-            </article>
-          </div>
-        </div>
-
-        <!-- CALENDAR TAB -->
-        <div class="tab-view" data-tab-view="calendar" hidden>
-          <div class="cal-header">
-            <h2 class="cal-title">Today</h2>
-            <span class="cal-date">Sun 29 Nov</span>
-          </div>
-          <div class="date-strip">
-            <button class="date-cell active" type="button"><span class="date-day">S</span><span class="date-num">29</span></button>
-            <button class="date-cell" type="button"><span class="date-day">M</span><span class="date-num">30</span></button>
-            <button class="date-cell" type="button"><span class="date-day">T</span><span class="date-num">1</span></button>
-            <button class="date-cell" type="button"><span class="date-day">W</span><span class="date-num">2</span></button>
-            <button class="date-cell" type="button"><span class="date-day">T</span><span class="date-num">3</span></button>
-            <button class="date-cell" type="button"><span class="date-day">F</span><span class="date-num">4</span></button>
-            <button class="date-cell" type="button"><span class="date-day">S</span><span class="date-num">5</span></button>
-          </div>
-          <div class="timeline">
-            <div class="time-row">
-              <span class="time-label">09:30</span>
-              <div class="card event-card">
-                <div class="event-title">Standup</div>
-                <div class="event-sub">30 min</div>
-              </div>
-            </div>
-            <div class="time-row">
-              <span class="time-label">10:30</span>
-              <div class="card event-card event-active">
-                <div class="event-info">
-                  <div class="event-title">Design review</div>
-                  <div class="event-sub">In 12 min · Meet</div>
-                </div>
-                <button class="join-btn join-btn-sm" type="button">Join</button>
-              </div>
-            </div>
-            <div class="time-row">
-              <span class="time-label">13:00</span>
-              <div class="card event-card">
-                <div class="event-title">Focus block</div>
-                <div class="event-sub">Finish report</div>
-              </div>
-            </div>
-            <div class="time-row">
-              <span class="time-label">16:00</span>
-              <div class="card event-card">
-                <div class="event-title">1:1 with Sara</div>
-                <div class="event-sub">45 min</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- CLIPBOARD TAB -->
-        <div class="tab-view" data-tab-view="clipboard" hidden>
-          <div class="search-bar">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-            <input class="search-input" type="text" placeholder="Search clipboard" aria-label="Search clipboard" />
-          </div>
-          <div class="section-header"><span class="section-title">PINNED</span></div>
-          <div class="clip-list">
-            <div class="card clip-card">
-              <div class="clip-info">
-                <div class="clip-title">hello@mello.app</div>
-                <div class="clip-meta">Email · pinned</div>
-              </div>
-              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-            </div>
-          </div>
-          <div class="section-header"><span class="section-title">RECENT</span></div>
-          <div class="clip-list">
-            <div class="card clip-card">
-              <div class="clip-info">
-                <div class="clip-title">npm run build</div>
-                <div class="clip-meta">Terminal · 2 min ago</div>
-              </div>
-              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-            </div>
-            <div class="card clip-card">
-              <div class="clip-info">
-                <div class="clip-title">Call Sara tomorrow 5pm</div>
-                <div class="clip-meta">Messages · 14 min ago</div>
-              </div>
-              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-            </div>
-            <div class="card clip-card">
-              <div class="clip-info">
-                <div class="clip-title">https://mello.app/pricing</div>
-                <div class="clip-meta">Browser · 1 hr ago</div>
-              </div>
-              <button class="task-link-btn" type="button"><span class="arrow">→</span> Task</button>
-            </div>
-          </div>
-          <div class="privacy-note">
-            <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 118 0v3"/></svg>
-            <span>Copies from password managers are never saved.</span>
-          </div>
-        </div>
-
-        <!-- Bottom Nav -->
-        <nav class="bottom-nav" aria-label="Main navigation">
-          <button class="nav-item active" data-tab="tasks" type="button">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
-            <span>Tasks</span>
+        <!-- C. Bottom horizontal icon dock -->
+        <nav class="dock" id="dock" aria-label="Modules dock">
+          <button class="dock-item active" data-tab="home" title="Home" type="button" aria-label="Home">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.43z"/></svg>
           </button>
-          <button class="nav-item" data-tab="focus" type="button">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M9 3h6"/></svg>
-            <span>Focus</span>
+          <button class="dock-item" data-tab="music" title="Music" type="button" aria-label="Music">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
           </button>
-          <button class="nav-item" data-tab="notes" type="button">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-            <span>Notes</span>
+          <button class="dock-item" data-tab="clipboard" title="Clipboard" type="button" aria-label="Clipboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
           </button>
-          <button class="nav-item" data-tab="calendar" type="button">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
-            <span>Calendar</span>
+          <button class="dock-item" data-tab="volume" title="Volume" type="button" aria-label="Volume">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><path d="M4 12h16"/></svg>
           </button>
-          <button class="nav-item" data-tab="clipboard" type="button">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V4a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
-            <span>Clipboard</span>
+          <button class="dock-item" data-tab="calculator" title="Calculator" type="button" aria-label="Calculator">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11.5h1M12 11.5h.5M15 11.5h.5M8.5 15h1M12 15h.5M15 15v2.5M8.5 18h4"/></svg>
+          </button>
+          <button class="dock-item" data-tab="revenue" title="Revenue" type="button" aria-label="Revenue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/><path d="M15 7h4v4"/></svg>
+          </button>
+          <button class="dock-item" data-tab="focus" title="Focus Timer" type="button" aria-label="Focus">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M9 3h6"/></svg>
+          </button>
+          <button class="dock-item" data-tab="tasks" title="Tasks" type="button" aria-label="Tasks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8"/></svg>
+          </button>
+          <button class="dock-item" data-tab="notes" title="Notes" type="button" aria-label="Notes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+          </button>
+          <button class="dock-item" data-tab="calendar" title="Calendar" type="button" aria-label="Calendar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+          </button>
+          <button class="dock-item" data-tab="settings" title="Settings" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          </button>
+          <button class="dock-item" data-action="hide" title="Hide to Tray" type="button" aria-label="Hide Mello">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 11-12.73 0"/></svg>
+          </button>
+          <button class="dock-item" data-tab="apps" title="All Apps" type="button" aria-label="More apps">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>
           </button>
         </nav>
       </div>
-    </div>
+    </main>
+
+    <!-- ============ MODULE TEMPLATES ============ -->
+
+    <!-- 1. HOME (exact 3-card layout matching Rocket Launch Desktop HUD.png) -->
+    <template id="tpl-home">
+      <section class="module-view home-grid" data-view="home">
+        <article class="cc-card home-card" id="home-time-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">Time &amp; Date</span>
+          </div>
+          <div class="home-time-row">
+            <div>
+              <div class="home-clock" id="home-clock">12:27</div>
+              <div class="home-date" id="home-date">Mon, Dec 2</div>
+            </div>
+            <button class="mini-round-btn" id="home-clock-btn" type="button" title="Toggle 12h / 24h">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+            </button>
+          </div>
+        </article>
+
+        <article class="cc-card home-card" id="home-sys-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">System</span>
+            <span class="cc-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>
+            </span>
+          </div>
+          <div class="sys-meters">
+            <div class="sys-row">
+              <span class="sys-label">CPU</span>
+              <span class="sys-val" id="sys-cpu">--%</span>
+              <div class="meter-track"><div class="meter-fill meter-green" id="sys-cpu-bar" style="width: 6%"></div></div>
+            </div>
+            <div class="sys-row">
+              <span class="sys-label">RAM</span>
+              <span class="sys-val" id="sys-ram">--%</span>
+              <div class="meter-track"><div class="meter-fill meter-purple" id="sys-ram-bar" style="width: 42%"></div></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="cc-card home-card weather-card" id="weather-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">Weather</span>
+          </div>
+          <div class="weather-row">
+            <div class="weather-main">
+              <span class="weather-icon" aria-hidden="true">
+                <svg viewBox="0 0 36 36">
+                  <circle cx="14" cy="14" r="6.5" fill="#ffb830" />
+                  <path d="M14 4.5v2M14 21.5v2M4.5 14h2M21.5 14h2M7.3 7.3l1.4 1.4M19.3 19.3l1.4 1.4M7.3 20.7l1.4-1.4" stroke="#ffb830" stroke-width="1.8" stroke-linecap="round"/>
+                  <path d="M14 25h12.2a4.3 4.3 0 00.4-8.6 5.8 5.8 0 00-11.2-1.1A4.8 4.8 0 0014 25z" fill="#e9eef6"/>
+                </svg>
+              </span>
+              <div>
+                <div class="weather-temp" id="weather-temp">24°C</div>
+                <div class="weather-city" id="weather-city">Bole, ET</div>
+              </div>
+            </div>
+            <button class="mini-round-btn" id="weather-refresh" type="button" title="Refresh weather">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        </article>
+      </section>
+    </template>
+
+    <!-- 2. MUSIC -->
+    <template id="tpl-music">
+      <section class="module-view music-layout" data-view="music">
+        <div class="cc-card music-art-card">
+          <div class="music-disc" id="music-disc">
+            <div class="pill-eq music-eq" id="music-eq">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <div class="music-player-badge" id="music-player">No player</div>
+        </div>
+
+        <div class="cc-card music-center-card">
+          <div class="music-meta">
+            <div class="music-title" id="music-title">Nothing playing</div>
+            <div class="music-artist" id="music-artist">Open a media player or browser tab</div>
+          </div>
+          <div class="music-controls">
+            <button class="ctrl-btn" id="music-prev" type="button" title="Previous track" aria-label="Previous">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="ctrl-btn ctrl-primary" id="music-play" type="button" title="Play / Pause" aria-label="Play or Pause">
+              <svg id="music-play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="ctrl-btn" id="music-next" type="button" title="Next track" aria-label="Next">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="cc-card music-vol-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">Output</span>
+            <span class="sys-val" id="music-vol-pct">55%</span>
+          </div>
+          <input id="music-vol-slider" class="range-slider" type="range" min="0" max="100" value="55" aria-label="Music volume" />
+          <button class="pill-btn" id="music-refresh" type="button">Refresh MPRIS</button>
+        </div>
+      </section>
+    </template>
+
+    <!-- 3. VOLUME -->
+    <template id="tpl-volume">
+      <section class="module-view volume-layout" data-view="volume">
+        <div class="cc-card vol-master-card">
+          <select id="vol-sink-select" class="cc-select" aria-label="Output device"></select>
+
+          <div class="vol-row">
+            <button class="mute-btn" id="vol-master-mute" type="button" title="Mute master output">Vol</button>
+            <input id="vol-master-slider" class="range-slider" type="range" min="0" max="120" value="50" aria-label="Master volume" />
+            <span class="vol-pct" id="vol-master-pct">50%</span>
+          </div>
+
+          <div class="vol-row">
+            <button class="mute-btn" id="vol-mic-mute" type="button" title="Mute microphone">Mic</button>
+            <input id="vol-mic-slider" class="range-slider" type="range" min="0" max="120" value="50" aria-label="Microphone volume" />
+            <span class="vol-pct" id="vol-mic-pct">50%</span>
+          </div>
+        </div>
+
+        <div class="cc-card vol-apps-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">Applications</span>
+            <button class="mini-text-btn" id="vol-refresh" type="button">Refresh</button>
+          </div>
+          <div class="scroll-list" id="vol-app-list"></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- 4. CLIPBOARD -->
+    <template id="tpl-clipboard">
+      <section class="module-view stack-view" data-view="clipboard">
+        <div class="inline-toolbar">
+          <div class="cc-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="clip-search" type="text" placeholder="Search clipboard history..." autocomplete="off" />
+          </div>
+          <button class="pill-btn" id="clip-sync" type="button" title="Capture current system clipboard">Capture</button>
+          <button class="pill-btn" id="clip-clear" type="button" title="Clear unpinned items">Clear</button>
+        </div>
+        <div class="scroll-list two-col-list" id="clip-list"></div>
+      </section>
+    </template>
+
+    <!-- 5. CALCULATOR -->
+    <template id="tpl-calculator">
+      <section class="module-view calc-layout" data-view="calculator">
+        <div class="cc-card calc-screen-card">
+          <div class="calc-expr" id="calc-expr">0</div>
+          <div class="calc-result" id="calc-result">0</div>
+          <div class="calc-tape" id="calc-tape"></div>
+          <button class="pill-btn" id="calc-copy" type="button">Copy Result</button>
+        </div>
+        <div class="cc-card calc-keys" id="calc-keys">
+          <button type="button" data-k="7">7</button>
+          <button type="button" data-k="8">8</button>
+          <button type="button" data-k="9">9</button>
+          <button type="button" class="calc-op" data-k="/">÷</button>
+          <button type="button" class="calc-fn" data-k="back">⌫</button>
+          <button type="button" data-k="4">4</button>
+          <button type="button" data-k="5">5</button>
+          <button type="button" data-k="6">6</button>
+          <button type="button" class="calc-op" data-k="*">×</button>
+          <button type="button" class="calc-fn" data-k="(">(</button>
+          <button type="button" data-k="1">1</button>
+          <button type="button" data-k="2">2</button>
+          <button type="button" data-k="3">3</button>
+          <button type="button" class="calc-op" data-k="-">−</button>
+          <button type="button" class="calc-fn" data-k=")">)</button>
+          <button type="button" data-k="0">0</button>
+          <button type="button" data-k=".">.</button>
+          <button type="button" class="calc-fn" data-k="clear">C</button>
+          <button type="button" class="calc-op" data-k="+">+</button>
+          <button type="button" class="calc-eq" data-k="=">=</button>
+        </div>
+      </section>
+    </template>
+
+    <!-- 6. REVENUE -->
+    <template id="tpl-revenue">
+      <section class="module-view stack-view" data-view="revenue">
+        <div class="inline-toolbar">
+          <span class="source-badge" id="rev-badge">No data source</span>
+          <div class="toolbar-actions">
+            <button class="pill-btn" id="rev-reload" type="button">Reload</button>
+            <button class="pill-btn" id="rev-config-toggle" type="button">Source</button>
+          </div>
+        </div>
+        <div class="rev-body" id="rev-body"></div>
+      </section>
+    </template>
+
+    <!-- 7. FOCUS -->
+    <template id="tpl-focus">
+      <section class="module-view focus-layout" data-view="focus">
+        <div class="cc-card focus-ring-card">
+          <div class="focus-ring-wrap">
+            <svg viewBox="0 0 120 120" class="focus-ring">
+              <circle class="ring-track" cx="60" cy="60" r="54" />
+              <circle class="ring-progress focus-ring-progress" id="timer-ring" cx="60" cy="60" r="54" />
+            </svg>
+            <div class="focus-ring-center">
+              <div class="focus-time" id="timer-time">18:42</div>
+              <div class="session-dots" id="session-dots"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cc-card focus-ctrl-card">
+          <div class="segment-row">
+            <button class="seg-btn active" type="button" data-mode="focus">Focus 25</button>
+            <button class="seg-btn" type="button" data-mode="short">Short 5</button>
+            <button class="seg-btn" type="button" data-mode="long">Long 15</button>
+          </div>
+          <div class="focus-linked">
+            <span class="linked-label">Task:</span>
+            <strong id="linked-name">Finish report</strong>
+            <span class="focus-total" id="stat-focused">2h 05m today</span>
+          </div>
+          <div class="focus-btns">
+            <button class="btn-blue" id="timer-toggle" type="button">Pause</button>
+            <button class="pill-btn" id="timer-skip" type="button">Skip</button>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <!-- 8. TASKS -->
+    <template id="tpl-tasks">
+      <section class="module-view stack-view" data-view="tasks">
+        <div class="inline-toolbar">
+          <div class="cc-search">
+            <input id="task-add-input" type="text" placeholder="Add task and press Enter..." autocomplete="off" />
+          </div>
+          <span class="source-badge" id="task-count">1 / 3 done</span>
+        </div>
+        <div class="scroll-list" id="task-list"></div>
+      </section>
+    </template>
+
+    <!-- 9. NOTES -->
+    <template id="tpl-notes">
+      <section class="module-view stack-view" data-view="notes">
+        <div class="inline-toolbar">
+          <div class="cc-search">
+            <input id="notes-search" type="text" placeholder="Search notes or type new note..." autocomplete="off" />
+          </div>
+          <button class="pill-btn" id="notes-add-btn" type="button">+ Save Note</button>
+        </div>
+        <div class="scroll-list two-col-list" id="note-list"></div>
+      </section>
+    </template>
+
+    <!-- 10. CALENDAR -->
+    <template id="tpl-calendar">
+      <section class="module-view cal-layout" data-view="calendar">
+        <div class="cc-card cal-side-card">
+          <div class="cal-title" id="cal-title">Today</div>
+          <div class="cal-date" id="cal-date">Mon, Dec 2</div>
+          <div class="date-strip" id="date-strip"></div>
+        </div>
+        <div class="cc-card cal-events-card">
+          <div class="scroll-list" id="timeline"></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- 11. SETTINGS -->
+    <template id="tpl-settings">
+      <section class="module-view stack-view" data-view="settings">
+        <div class="cc-card settings-card">
+          <div class="settings-grid">
+            <label class="setting-field">
+              <span>Width (px)</span>
+              <input id="set-w" type="number" min="400" max="800" value="500" />
+            </label>
+            <label class="setting-field">
+              <span>Height (px)</span>
+              <input id="set-h" type="number" min="200" max="420" value="240" />
+            </label>
+            <label class="setting-field">
+              <span>Top Margin</span>
+              <input id="set-y" type="number" min="0" max="64" value="8" />
+            </label>
+            <label class="setting-field">
+              <span>Weather City</span>
+              <input id="set-city" type="text" value="Bole, ET" />
+            </label>
+          </div>
+          <div class="settings-toggles">
+            <label class="toggle-chip"><input id="set-adaptive" type="checkbox" checked /> Adaptive size</label>
+            <label class="toggle-chip"><input id="set-autocollapse" type="checkbox" checked /> Collapse on blur</label>
+            <label class="toggle-chip"><input id="set-24h" type="checkbox" checked /> 24h clock</label>
+          </div>
+          <div class="settings-actions">
+            <button class="btn-blue" id="set-save" type="button">Apply</button>
+            <button class="pill-btn" id="set-reset-pos" type="button">Center Top</button>
+            <button class="pill-btn" id="set-hide" type="button">Hide to Tray</button>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <!-- 12. APPS LAUNCHER -->
+    <template id="tpl-apps">
+      <section class="module-view" data-view="apps">
+        <div class="apps-grid" id="apps-grid"></div>
+      </section>
+    </template>
+
+    <!-- 13. SEARCH -->
+    <template id="tpl-search">
+      <section class="module-view stack-view" data-view="search">
+        <div class="inline-toolbar">
+          <div class="cc-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="global-search" type="text" placeholder="Jump to module, task, note, or clip..." autocomplete="off" />
+          </div>
+        </div>
+        <div class="scroll-list" id="search-results"></div>
+      </section>
+    </template>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="app.js"></script>
   </body>

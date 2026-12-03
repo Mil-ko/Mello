@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mello PoC",
+  "productName": "Mello",
   "version": "0.1.0",
   "identifier": "com.mello.poc",
   "build": {
@@ -13,15 +13,15 @@
         "label": "main",
         "title": "Mello",
         "url": "index.html",
-        "width": 56,
-        "height": 56,
+        "width": 500,
+        "height": 240,
         "visible": false,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "focus": false,
-        "resizable": false,
+        "resizable": true,
         "fullscreen": false,
         "shadow": false,
         "center": false
@@ -31,9 +31,9 @@
       "csp": null
     }
   },
-      "bundle": {
-      "active": false,
-      "targets": "all",
-      "icon": ["icons/icon.png"]
-    }
+  "bundle": {
+    "active": false,
+    "targets": "all",
+    "icon": ["icons/icon.png"]
+  }
 }

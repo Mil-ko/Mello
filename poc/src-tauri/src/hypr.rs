@@ -55,6 +55,9 @@ pub struct Client {
     pub at: (i64, i64),
     pub size: (u32, u32),
     pub floating: bool,
+    /// Hyprland's `pin` dispatcher toggles, so the current state has to be read
+    /// before asking for it or a second apply would unpin the window.
+    pub pinned: bool,
     pub fullscreen: i64,
     pub class: String,
 }
@@ -198,6 +201,7 @@ impl Hyprland {
                     at: (at.first()?.as_i64()?, at.get(1)?.as_i64()?),
                     size: (size.first()?.as_u64()? as u32, size.get(1)?.as_u64()? as u32),
                     floating: c.get("floating").and_then(|f| f.as_bool()).unwrap_or(false),
+                    pinned: c.get("pinned").and_then(|f| f.as_bool()).unwrap_or(false),
                     fullscreen: c.get("fullscreen").and_then(|f| f.as_i64()).unwrap_or(0),
                     class: c.get("class").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                 })
@@ -280,6 +284,18 @@ impl Hyprland {
         self.dispatch(
             &format!("hl.dsp.window.float({{action='enable',window='address:{addr}'}})"),
             &format!("setfloating address:{addr}"),
+        )
+    }
+
+    /// Keep the floating window on every workspace at the same spot.
+    ///
+    /// This dispatcher *toggles*, so callers must check [`Client::pinned`]
+    /// first; calling it twice puts the window back to unpinned.
+    pub fn pin(&self, address: &str) -> Result<(), String> {
+        let addr = Self::checked_address(address)?;
+        self.dispatch(
+            &format!("hl.dsp.window.pin({{window='address:{addr}'}})"),
+            &format!("pin address:{addr}"),
         )
     }
 

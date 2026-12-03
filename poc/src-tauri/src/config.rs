@@ -82,6 +82,17 @@ fn default_weather_city() -> String {
     "Bole, ET".to_string()
 }
 
+fn default_theme() -> String {
+    "obsidian".to_string()
+}
+
+pub const VALID_THEMES: [&str; 5] = ["obsidian", "midnight", "emerald", "amber", "rose"];
+
+fn is_valid_hex_color(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -119,6 +130,12 @@ pub struct Settings {
     /// Optional local JSON file path for the Revenue module.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revenue_source: Option<String>,
+    /// Active UI theme preset (`obsidian`, `midnight`, `emerald`, `amber`, `rose`).
+    #[serde(default = "default_theme")]
+    pub theme: String,
+    /// Optional custom `#RRGGBB` accent color overriding the theme default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent_color: Option<String>,
 }
 
 impl Default for Settings {
@@ -140,6 +157,8 @@ impl Default for Settings {
             weather_city: default_weather_city(),
             use_24h: true,
             revenue_source: None,
+            theme: default_theme(),
+            accent_color: None,
         }
     }
 }
@@ -266,6 +285,22 @@ impl Settings {
         if self.weather_city.trim().is_empty() {
             self.weather_city = default_weather_city();
         }
+        let normalized_theme = self.theme.trim().to_ascii_lowercase();
+        if VALID_THEMES.contains(&normalized_theme.as_str()) {
+            self.theme = normalized_theme;
+        } else {
+            warnings.push(format!("unknown theme '{}'; using obsidian", self.theme));
+            self.theme = default_theme();
+        }
+        if let Some(ref color) = self.accent_color {
+            let trimmed = color.trim();
+            if is_valid_hex_color(trimmed) {
+                self.accent_color = Some(trimmed.to_ascii_lowercase());
+            } else {
+                warnings.push(format!("invalid accent_color '{trimmed}'; clearing"));
+                self.accent_color = None;
+            }
+        }
         warnings
     }
 
@@ -391,5 +426,26 @@ mod tests {
         let warnings = s.sanitise();
         assert_eq!(s.idle, Size::new(MIN_DIMENSION, MIN_DIMENSION));
         assert_eq!(warnings.len(), 1);
+    }
+
+    #[test]
+    fn theme_and_accent_are_sanitised() {
+        let mut s = Settings::default();
+        assert_eq!(s.theme, "obsidian");
+        assert_eq!(s.accent_color, None);
+
+        s.theme = "  EMERALD ".to_string();
+        s.accent_color = Some(" #38BDF8 ".to_string());
+        let warnings = s.sanitise();
+        assert!(warnings.is_empty());
+        assert_eq!(s.theme, "emerald");
+        assert_eq!(s.accent_color.as_deref(), Some("#38bdf8"));
+
+        s.theme = "unknown-theme".to_string();
+        s.accent_color = Some("not-a-hex".to_string());
+        let warnings = s.sanitise();
+        assert_eq!(s.theme, "obsidian");
+        assert_eq!(s.accent_color, None);
+        assert_eq!(warnings.len(), 2);
     }
 }

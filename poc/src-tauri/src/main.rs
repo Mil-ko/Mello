@@ -707,6 +707,8 @@ struct SettingsPatch {
     weather_city: Option<String>,
     use_24h: Option<bool>,
     revenue_source: Option<String>,
+    theme: Option<String>,
+    accent_color: Option<String>,
 }
 
 #[tauri::command]
@@ -747,6 +749,13 @@ async fn update_settings(
         if let Some(src) = patch.revenue_source {
             let trimmed = src.trim().to_string();
             s.revenue_source = if trimmed.is_empty() { None } else { Some(trimmed) };
+        }
+        if let Some(theme) = patch.theme {
+            s.theme = theme;
+        }
+        if let Some(accent) = patch.accent_color {
+            let trimmed = accent.trim().to_string();
+            s.accent_color = if trimmed.is_empty() { None } else { Some(trimmed) };
         }
         s.sanitise();
         s.clone()

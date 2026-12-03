@@ -108,7 +108,40 @@
     weather_city: 'Bole, ET',
     use_24h: true,
     revenue_source: null,
+    theme: 'obsidian',
+    accent_color: null,
   };
+
+  const THEME_ACCENTS = {
+    obsidian: '#0a84ff',
+    midnight: '#38bdf8',
+    emerald: '#34d399',
+    amber: '#f59e0b',
+    rose: '#f472b6',
+  };
+
+  function hexToRgba(hex, alpha) {
+    const clean = (hex || '').replace('#', '');
+    if (clean.length !== 6) return '';
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '';
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function applyTheme(theme, accentColor) {
+    const validTheme = THEME_ACCENTS[theme] ? theme : 'obsidian';
+    document.documentElement.dataset.theme = validTheme;
+    const rootStyle = document.documentElement.style;
+    if (accentColor && /^#[0-9a-fA-F]{6}$/.test(accentColor)) {
+      rootStyle.setProperty('--blue', accentColor);
+      rootStyle.setProperty('--blue-glow', hexToRgba(accentColor, 0.36));
+    } else {
+      rootStyle.removeProperty('--blue');
+      rootStyle.removeProperty('--blue-glow');
+    }
+  }
 
   let lastMedia = { active: false, status: 'Stopped', title: '', artist: '', player: 'No player' };
   let lastSys = null;
@@ -1567,7 +1600,63 @@
     colEl.checked = Boolean(backendSettings.auto_collapse);
     h24El.checked = Boolean(backendSettings.use_24h);
 
-    view.querySelector('#set-save').addEventListener('click', async () => {
+    const themeBtns = Array.from(view.querySelectorAll('.theme-swatch'));
+    const accentEl = view.querySelector('#set-accent');
+    const accentResetBtn = view.querySelector('#set-accent-reset');
+
+    const syncThemeUi = () => {
+      const activeTheme = THEME_ACCENTS[backendSettings.theme] ? backendSettings.theme : 'obsidian';
+      for (const btn of themeBtns) {
+        btn.classList.toggle('active', btn.dataset.theme === activeTheme);
+      }
+      accentEl.value = backendSettings.accent_color || THEME_ACCENTS[activeTheme];
+    };
+    syncThemeUi();
+
+    for (const btn of themeBtns) {
+      btn.addEventListener('click', async () => {
+        const nextTheme = btn.dataset.theme || 'obsidian';
+        backendSettings.theme = nextTheme;
+        applyTheme(nextTheme, backendSettings.accent_color);
+        syncThemeUi();
+        if (invoke) {
+          backendSettings = await invoke('update_settings', { patch: { theme: nextTheme } });
+          applyTheme(backendSettings.theme, backendSettings.accent_color);
+          syncThemeUi();
+        }
+        showToast('Theme: ' + nextTheme);
+      });
+    }
+
+    accentEl.addEventListener('input', () => {
+      backendSettings.accent_color = accentEl.value;
+      applyTheme(backendSettings.theme, backendSettings.accent_color);
+    });
+
+    accentEl.addEventListener('change', async () => {
+      const nextAccent = accentEl.value;
+      backendSettings.accent_color = nextAccent;
+      applyTheme(backendSettings.theme, nextAccent);
+      if (invoke) {
+        backendSettings = await invoke('update_settings', { patch: { accent_color: nextAccent } });
+        applyTheme(backendSettings.theme, backendSettings.accent_color);
+      }
+      showToast('Accent updated');
+    });
+
+    accentResetBtn.addEventListener('click', async () => {
+      backendSettings.accent_color = null;
+      applyTheme(backendSettings.theme, null);
+      syncThemeUi();
+      if (invoke) {
+        backendSettings = await invoke('update_settings', { patch: { accent_color: '' } });
+        applyTheme(backendSettings.theme, backendSettings.accent_color);
+        syncThemeUi();
+      }
+      showToast('Accent reset');
+    });
+
+    const applySettings = async () => {
       const patch = {
         panel_width: Number(wEl.value) || 500,
         panel_height: Number(hEl.value) || 240,
@@ -1581,6 +1670,15 @@
         backendSettings = await invoke('update_settings', { patch });
       }
       showToast('Settings applied');
+    };
+
+    view.querySelector('#set-save').addEventListener('click', applySettings);
+
+    view.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      if (e.target && e.target.tagName === 'BUTTON' && e.target.id !== 'set-save') return;
+      e.preventDefault();
+      applySettings();
     });
 
     view.querySelector('#set-reset-pos').addEventListener('click', async () => {
@@ -1793,6 +1891,7 @@
       .then(() => Promise.all([invoke('get_ui_state'), invoke('get_settings')]))
       .then(([backendState, settings]) => {
         if (settings) backendSettings = settings;
+        applyTheme(backendSettings.theme, backendSettings.accent_color);
         if (backendState === 'panel' || backendState === 'collapsed' || backendState === 'hidden') {
           state.ui = backendState;
           document.body.dataset.state = backendState;
@@ -1808,6 +1907,7 @@
         updatePill();
       });
   } else {
+    applyTheme(backendSettings.theme, backendSettings.accent_color);
     document.body.dataset.ready = '1';
     state.ui = 'panel';
     document.body.dataset.state = 'panel';

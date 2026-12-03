@@ -113,6 +113,7 @@
   let lastMedia = { active: false, status: 'Stopped', title: '', artist: '', player: 'No player' };
   let lastSys = null;
   let lastAudio = null;
+  let calendarEvents = [];
   let selectedDate = isoOf(new Date());
   let calcExpr = '';
   let calcResult = '0';
@@ -1275,77 +1276,206 @@
     render();
   }
 
-  function bindCalendar(view) {
+  function parseIsoDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  }
+
+  async function bindCalendar(view) {
     const strip = view.querySelector('#date-strip');
     const timeline = view.querySelector('#timeline');
     const titleEl = view.querySelector('#cal-title');
     const dateEl = view.querySelector('#cal-date');
+    const picker = view.querySelector('#cal-jump-date');
+    const form = view.querySelector('#cal-form');
+    const addToggle = view.querySelector('#cal-add-toggle');
+    const cancelBtn = view.querySelector('#cal-cancel-btn');
+    const titleInput = view.querySelector('#cal-ev-title');
+    const timeInput = view.querySelector('#cal-ev-time');
+    const remindSelect = view.querySelector('#cal-ev-remind');
+    const notesInput = view.querySelector('#cal-ev-notes');
+
+    let formOpen = false;
+
+    async function loadCalendar() {
+      if (invoke) {
+        calendarEvents = await invoke('list_calendar_events').catch(() => calendarEvents);
+      }
+      render();
+    }
 
     function render() {
-      const today = new Date();
-      const start = new Date(today);
-      start.setDate(today.getDate() - today.getDay());
+      const todayIso = isoOf(new Date());
+      const sel = parseIsoDate(selectedDate);
+      const start = new Date(sel);
+      start.setDate(sel.getDate() - sel.getDay());
       const days = Array.from({ length: 7 }, (_, i) => {
         const d = new Date(start);
         d.setDate(start.getDate() + i);
         return d;
       });
-      const sel = days.find((d) => isoOf(d) === selectedDate) || today;
-      selectedDate = isoOf(sel);
-      const isToday = selectedDate === isoOf(today);
-      titleEl.textContent = isToday ? 'Today' : DAY_NAMES[sel.getDay()];
-      dateEl.textContent = formatDateShort(sel);
+
+      const isToday = selectedDate === todayIso;
+      titleEl.textContent = MONTHS[sel.getMonth()] + ' ' + sel.getFullYear();
+      dateEl.textContent = (isToday ? 'Today · ' : '') + formatDateShort(sel);
+      picker.value = selectedDate;
+
+      form.hidden = !formOpen;
+      timeline.hidden = formOpen;
+      addToggle.textContent = formOpen ? 'Close' : '+ Schedule';
 
       strip.replaceChildren();
       days.forEach((d, idx) => {
+        const dIso = isoOf(d);
+        const hasEv = calendarEvents.some((ev) => ev.date === dIso);
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'date-cell' + (isoOf(d) === selectedDate ? ' active' : '');
+        b.className =
+          'date-cell' +
+          (dIso === selectedDate ? ' active' : '') +
+          (hasEv ? ' has-event' : '');
         const dayEl = document.createElement('span');
         dayEl.textContent = DAY_LETTERS[idx];
         const numEl = document.createElement('strong');
         numEl.textContent = String(d.getDate());
         b.append(dayEl, numEl);
         b.addEventListener('click', () => {
-          selectedDate = isoOf(d);
+          selectedDate = dIso;
           render();
         });
         strip.append(b);
       });
 
       timeline.replaceChildren();
-      const events = isToday ? TODAY_EVENTS : [];
+      const events = calendarEvents.filter((ev) => ev.date === selectedDate);
       if (events.length === 0) {
-        timeline.innerHTML = '<div class="empty-msg">No events scheduled</div>';
+        const empty = document.createElement('div');
+        empty.className = 'empty-msg';
+        empty.textContent = 'No events — click + Schedule';
+        timeline.append(empty);
         return;
       }
+
       for (const ev of events) {
         const row = document.createElement('div');
-        row.className = 'cal-event-row' + (ev.active ? ' is-active' : '');
+        row.className = 'cal-event-row' + (ev.remind && !ev.reminded ? ' is-active' : '');
         const info = document.createElement('div');
+        info.style.minWidth = '0';
         const strong = document.createElement('strong');
         strong.style.fontSize = '11.5px';
         strong.textContent = ev.time + ' · ' + ev.title;
-        const sub = document.createElement('div');
-        sub.style.fontSize = '10px';
-        sub.style.color = 'var(--muted)';
-        sub.textContent = ev.sub;
-        info.append(strong, sub);
-        row.append(info);
-        if (ev.join) {
+        info.append(strong);
+        if (ev.notes) {
+          const sub = document.createElement('div');
+          sub.style.fontSize = '10px';
+          sub.style.color = 'var(--muted)';
+          sub.textContent = ev.notes;
+          info.append(sub);
+        }
+
+        const acts = document.createElement('div');
+        acts.className = 'cal-ev-actions';
+
+        if (ev.notes && /^https?:\/\//i.test(ev.notes.trim())) {
           const j = document.createElement('button');
           j.type = 'button';
           j.className = 'pill-btn';
           j.textContent = 'Join';
-          j.addEventListener('click', () => {
-            window.open(ev.join, '_blank');
-          });
-          row.append(j);
+          j.addEventListener('click', () => window.open(ev.notes.trim(), '_blank'));
+          acts.append(j);
         }
+
+        const bell = document.createElement('button');
+        bell.type = 'button';
+        bell.className =
+          'cal-bell-btn' + (ev.reminded ? ' done' : ev.remind ? ' on' : '');
+        bell.textContent = ev.reminded ? '✓' : ev.remind ? '🔔' : '🔕';
+        bell.title = ev.reminded
+          ? 'Reminded — click to reset'
+          : ev.remind
+            ? 'Reminder active'
+            : 'Reminder off';
+        bell.addEventListener('click', async () => {
+          if (!invoke) return;
+          calendarEvents = await invoke('toggle_calendar_remind', { id: ev.id });
+          render();
+        });
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'cal-bell-btn';
+        del.textContent = '×';
+        del.title = 'Delete event';
+        del.addEventListener('click', async () => {
+          if (!invoke) return;
+          calendarEvents = await invoke('delete_calendar_event', { id: ev.id });
+          render();
+        });
+
+        acts.append(bell, del);
+        row.append(info, acts);
         timeline.append(row);
       }
     }
-    render();
+
+    function shiftWeek(deltaDays) {
+      const d = parseIsoDate(selectedDate);
+      d.setDate(d.getDate() + deltaDays);
+      selectedDate = isoOf(d);
+      render();
+    }
+
+    view.querySelector('#cal-prev-wk').addEventListener('click', () => shiftWeek(-7));
+    view.querySelector('#cal-next-wk').addEventListener('click', () => shiftWeek(7));
+    view.querySelector('#cal-today-btn').addEventListener('click', () => {
+      selectedDate = isoOf(new Date());
+      render();
+    });
+    picker.addEventListener('change', () => {
+      if (picker.value) {
+        selectedDate = picker.value;
+        render();
+      }
+    });
+    addToggle.addEventListener('click', () => {
+      formOpen = !formOpen;
+      render();
+      if (formOpen) setTimeout(() => titleInput.focus(), 20);
+    });
+    cancelBtn.addEventListener('click', () => {
+      formOpen = false;
+      render();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = titleInput.value.trim();
+      if (!title || !invoke) return;
+      const remindVal = remindSelect.value;
+      const remind = remindVal !== 'off';
+      const remind_before_min = remind ? Number(remindVal) || 0 : 0;
+      try {
+        calendarEvents = await invoke('add_calendar_event', {
+          event: {
+            date: selectedDate,
+            time: timeInput.value || '09:00',
+            title,
+            notes: notesInput.value.trim(),
+            remind,
+            remind_before_min,
+          },
+        });
+        titleInput.value = '';
+        notesInput.value = '';
+        formOpen = false;
+        showToast('Scheduled for ' + selectedDate);
+        render();
+      } catch (err) {
+        showToast(String(err));
+      }
+    });
+
+    loadCalendar();
   }
 
   function bindApps(view) {
@@ -1633,6 +1763,8 @@
   window.addEventListener('blur', () => {
     if (!backendSettings.auto_collapse) return;
     if (Date.now() < collapseHoldUntil) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (state.ui === 'panel') collapsePanel();
   });
 
@@ -1641,6 +1773,15 @@
       const next = ev?.payload;
       if (next === 'panel' || next === 'collapsed' || next === 'hidden') {
         if (next !== state.ui) applyUiState(next, false);
+      }
+    });
+    tauriEvent.listen('mello-calendar-reminder', (ev) => {
+      const item = ev?.payload;
+      if (item && item.title) {
+        showToast('Reminder: ' + item.title + ' (' + item.time + ')');
+        if (state.ui === 'panel' && state.tab === 'calendar') {
+          showTab('calendar');
+        }
       }
     });
   }

@@ -5,6 +5,7 @@
 // into the ~496x248 Control Center panel on click, and hides to the system tray
 // (without terminating) when dismissed via Power/Hide.
 
+mod calendar;
 mod config;
 mod geometry;
 mod hypr;
@@ -17,6 +18,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use calendar::{
+    collect_due_reminders, current_local_date_time, load_events, parse_hhmm, save_events,
+    send_desktop_notification, sort_events, validate_date, CalendarEvent, NewCalendarEvent,
+};
 use config::{Anchor, MonitorChoice, Point, Settings, Size};
 use geometry::{adapt_size_to_area, anchor_position, around_logo, clamp_to_area, Rect};
 use hypr::{Client, Hyprland, Monitor};
@@ -82,6 +87,7 @@ pub struct Controller {
     state: Mutex<String>,
     ready: AtomicBool,
     cpu_sampler: Mutex<CpuSampler>,
+    events: Mutex<Vec<CalendarEvent>>,
     last_external_focus: Mutex<Option<(String, String)>>,
     our_class: Mutex<Option<String>>,
 }
@@ -138,6 +144,8 @@ impl Controller {
             }
         };
 
+        let initial_events = load_events(config_dir.as_deref());
+
         Self {
             position: Mutex::new(settings.position),
             settings: Mutex::new(settings),
@@ -149,6 +157,7 @@ impl Controller {
             state: Mutex::new(start_state.to_string()),
             ready: AtomicBool::new(false),
             cpu_sampler: Mutex::new(CpuSampler::default()),
+            events: Mutex::new(initial_events),
             last_external_focus: Mutex::new(None),
             our_class: Mutex::new(None),
         }
@@ -848,6 +857,99 @@ async fn save_revenue_source(
     )
 }
 
+// ---------- Calendar Scheduling & Reminder Commands ----------
+
+#[tauri::command]
+async fn list_calendar_events(
+    controller: tauri::State<'_, Arc<Controller>>,
+) -> Result<Vec<CalendarEvent>, String> {
+    let list = controller
+        .events
+        .lock()
+        .map_err(|_| "calendar lock poisoned".to_string())?;
+    Ok(list.clone())
+}
+
+#[tauri::command]
+async fn add_calendar_event(
+    controller: tauri::State<'_, Arc<Controller>>,
+    event: NewCalendarEvent,
+) -> Result<Vec<CalendarEvent>, String> {
+    let title = event.title.trim().to_string();
+    if title.is_empty() {
+        return Err("event title is required".to_string());
+    }
+    if !validate_date(&event.date) {
+        return Err("invalid date format (expected YYYY-MM-DD)".to_string());
+    }
+    if parse_hhmm(&event.time).is_none() {
+        return Err("invalid time format (expected HH:MM)".to_string());
+    }
+
+    let id = format!(
+        "ev-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    );
+    let item = CalendarEvent {
+        id,
+        date: event.date,
+        time: event.time.trim().to_string(),
+        title,
+        notes: event.notes.trim().to_string(),
+        remind: event.remind,
+        remind_before_min: event.remind_before_min,
+        reminded: false,
+    };
+
+    let snapshot = {
+        let mut list = controller
+            .events
+            .lock()
+            .map_err(|_| "calendar lock poisoned".to_string())?;
+        list.push(item);
+        sort_events(&mut list);
+        save_events(controller.config_dir.as_deref(), &list)?;
+        list.clone()
+    };
+    Ok(snapshot)
+}
+
+#[tauri::command]
+async fn delete_calendar_event(
+    controller: tauri::State<'_, Arc<Controller>>,
+    id: String,
+) -> Result<Vec<CalendarEvent>, String> {
+    let mut list = controller
+        .events
+        .lock()
+        .map_err(|_| "calendar lock poisoned".to_string())?;
+    list.retain(|e| e.id != id);
+    save_events(controller.config_dir.as_deref(), &list)?;
+    Ok(list.clone())
+}
+
+#[tauri::command]
+async fn toggle_calendar_remind(
+    controller: tauri::State<'_, Arc<Controller>>,
+    id: String,
+) -> Result<Vec<CalendarEvent>, String> {
+    let mut list = controller
+        .events
+        .lock()
+        .map_err(|_| "calendar lock poisoned".to_string())?;
+    if let Some(ev) = list.iter_mut().find(|e| e.id == id) {
+        ev.remind = !ev.remind;
+        if ev.remind {
+            ev.reminded = false;
+        }
+        save_events(controller.config_dir.as_deref(), &list)?;
+    }
+    Ok(list.clone())
+}
+
 // ---------- Boot, Tray & Reopen IPC ----------
 
 fn build_tray_icon() -> Image<'static> {
@@ -985,6 +1087,33 @@ fn spawn_ipc_listener(controller: &Arc<Controller>, window: WebviewWindow) {
     });
 }
 
+fn spawn_calendar_scheduler(controller: &Arc<Controller>, window: WebviewWindow) {
+    let controller = controller.clone();
+    std::thread::spawn(move || {
+        loop {
+            if let Some((now_date, now_min)) = current_local_date_time() {
+                let due = {
+                    if let Ok(mut list) = controller.events.lock() {
+                        let fired = collect_due_reminders(&mut list, &now_date, now_min);
+                        if !fired.is_empty() {
+                            let _ = save_events(controller.config_dir.as_deref(), &list);
+                        }
+                        fired
+                    } else {
+                        Vec::new()
+                    }
+                };
+                for ev in due {
+                    log(format!("calendar reminder fired: {} ({} {})", ev.title, ev.date, ev.time));
+                    send_desktop_notification(&ev);
+                    let _ = window.emit("mello-calendar-reminder", &ev);
+                }
+            }
+            std::thread::sleep(Duration::from_secs(20));
+        }
+    });
+}
+
 fn spawn_boot(controller: &Arc<Controller>, window: WebviewWindow) {
     let controller = controller.clone();
     std::thread::spawn(move || {
@@ -1055,6 +1184,10 @@ fn main() {
             write_system_clipboard,
             load_revenue_source,
             save_revenue_source,
+            list_calendar_events,
+            add_calendar_event,
+            delete_calendar_event,
+            toggle_calendar_remind,
         ])
         .setup(move |app| {
             let controller = Arc::new(Controller::new(
@@ -1069,6 +1202,7 @@ fn main() {
 
             setup_tray(&app.handle(), &controller, &window);
             spawn_ipc_listener(&controller, window.clone());
+            spawn_calendar_scheduler(&controller, window.clone());
             spawn_boot(&controller, window);
             Ok(())
         })

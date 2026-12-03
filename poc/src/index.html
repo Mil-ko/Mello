@@ -389,11 +389,39 @@
     <template id="tpl-calendar">
       <section class="module-view cal-layout" data-view="calendar">
         <div class="cc-card cal-side-card">
-          <div class="cal-title" id="cal-title">Today</div>
-          <div class="cal-date" id="cal-date">Mon, Dec 2</div>
+          <div class="cal-nav-row">
+            <span class="cal-title" id="cal-title">Dec 2026</span>
+            <div class="cal-nav-btns">
+              <button class="mini-round-btn" id="cal-prev-wk" type="button" title="Previous week">‹</button>
+              <button class="mini-round-btn" id="cal-today-btn" type="button" title="Jump to today">•</button>
+              <button class="mini-round-btn" id="cal-next-wk" type="button" title="Next week">›</button>
+            </div>
+          </div>
           <div class="date-strip" id="date-strip"></div>
+          <input class="cal-date-picker" id="cal-jump-date" type="date" aria-label="Jump to date" />
         </div>
         <div class="cc-card cal-events-card">
+          <div class="cal-events-head">
+            <span class="cal-date" id="cal-date">Today</span>
+            <button class="pill-btn cal-add-btn" id="cal-add-toggle" type="button">+ Schedule</button>
+          </div>
+          <form class="cal-form" id="cal-form" hidden>
+            <input id="cal-ev-title" type="text" placeholder="Event or reminder title..." autocomplete="off" required />
+            <div class="cal-form-row">
+              <input id="cal-ev-time" type="time" value="09:00" required />
+              <select id="cal-ev-remind" class="cc-select" aria-label="Reminder timing">
+                <option value="0">Remind at time</option>
+                <option value="15">15m before</option>
+                <option value="60">1h before</option>
+                <option value="off">No reminder</option>
+              </select>
+              <input id="cal-ev-notes" type="text" placeholder="Note or URL" autocomplete="off" />
+            </div>
+            <div class="cal-form-actions">
+              <button class="btn-blue" type="submit">Save</button>
+              <button class="pill-btn" id="cal-cancel-btn" type="button">Cancel</button>
+            </div>
+          </form>
           <div class="scroll-list" id="timeline"></div>
         </div>
       </section>

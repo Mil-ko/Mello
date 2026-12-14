@@ -3,8 +3,14 @@ name: Build Mello (Windows & Linux)
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'website/**'
+      - '**.md'
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -76,3 +82,24 @@ jobs:
           path: |
             poc/src-tauri/target/release/bundle/appimage/*.AppImage
             poc/src-tauri/target/release/bundle/deb/*.deb
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+
+      - name: Publish installers to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: Mello v0.1.0
+          body: Cross-platform preview builds for Windows (.exe / .msi) and Linux (.AppImage / .deb).
+          make_latest: true
+          files: |
+            dist-artifacts/mello-windows-installers/*
+            dist-artifacts/mello-linux-packages/*

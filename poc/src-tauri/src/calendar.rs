@@ -97,14 +97,49 @@ pub fn parse_hhmm(time: &str) -> Option<u32> {
 }
 
 pub fn current_local_date_time() -> Option<(String, u32)> {
-    let out = Command::new("date").arg("+%Y-%m-%d %H:%M").output().ok()?;
-    if !out.status.success() {
-        return None;
+    #[cfg(target_os = "windows")]
+    {
+        #[repr(C)]
+        struct SystemTimeWin {
+            w_year: u16,
+            w_month: u16,
+            w_day_of_week: u16,
+            w_day: u16,
+            w_hour: u16,
+            w_minute: u16,
+            w_second: u16,
+            w_milliseconds: u16,
+        }
+        extern "system" {
+            fn GetLocalTime(lp_system_time: *mut SystemTimeWin);
+        }
+        let mut st = SystemTimeWin {
+            w_year: 0,
+            w_month: 0,
+            w_day_of_week: 0,
+            w_day: 0,
+            w_hour: 0,
+            w_minute: 0,
+            w_second: 0,
+            w_milliseconds: 0,
+        };
+        unsafe { GetLocalTime(&mut st) };
+        let date = format!("{:04}-{:02}-{:02}", st.w_year, st.w_month, st.w_day);
+        let mins = (st.w_hour as u32) * 60 + (st.w_minute as u32);
+        return Some((date, mins));
     }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let (d, t) = text.trim().split_once(' ')?;
-    let mins = parse_hhmm(t)?;
-    Some((d.to_string(), mins))
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let out = Command::new("date").arg("+%Y-%m-%d %H:%M").output().ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        let (d, t) = text.trim().split_once(' ')?;
+        let mins = parse_hhmm(t)?;
+        Some((d.to_string(), mins))
+    }
 }
 
 /// Find events that are due on `now_date` at `now_min` and mark them `reminded`.
@@ -131,6 +166,15 @@ pub fn collect_due_reminders(
     due
 }
 
+#[cfg(target_os = "windows")]
+fn escape_xml(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
 pub fn send_desktop_notification(ev: &CalendarEvent) {
     let summary = format!("Mello Reminder: {}", ev.title);
     let body = if ev.notes.trim().is_empty() {
@@ -138,9 +182,39 @@ pub fn send_desktop_notification(ev: &CalendarEvent) {
     } else {
         format!("{} at {} · {}", ev.date, ev.time, ev.notes.trim())
     };
-    let _ = Command::new("notify-send")
-        .args(["-a", "Mello", "-u", "normal", &summary, &body])
-        .spawn();
+
+    #[cfg(target_os = "linux")]
+    {
+        let _ = Command::new("notify-send")
+            .args(["-a", "Mello", "-u", "normal", &summary, &body])
+            .spawn();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+        let title_xml = escape_xml(&summary);
+        let body_xml = escape_xml(&body);
+        let script = format!(
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; \
+             [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; \
+             $xml = New-Object Windows.Data.Xml.Dom.XmlDocument; \
+             $xml.LoadXml('<toast><visual><binding template=\"ToastText02\"><text id=\"1\">{title_xml}</text><text id=\"2\">{body_xml}</text></binding></visual></toast>'); \
+             $toast = [Windows.UI.Notifications.ToastNotification]::new($xml); \
+             [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Mello').Show($toast)"
+        );
+        let _ = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        let _ = (summary, body);
+    }
 }
 
 #[cfg(test)]

@@ -56,6 +56,18 @@
       title: 'Calendar',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
     },
+    speed: {
+      title: 'Speed Test',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13l4-4"/><path d="M5.6 18.4A9 9 0 1118.4 18.4"/><circle cx="12" cy="13" r="1.5" fill="currentColor"/></svg>',
+    },
+    frequent: {
+      title: 'Frequent Apps',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 15.1l-4.8 2.5.9-5.3-3.8-3.7 5.3-.8L12 3z"/></svg>',
+    },
+    roulette: {
+      title: 'Roulette',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/><path d="M12 12L5.6 18.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>',
+    },
     settings: {
       title: 'Settings',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
@@ -118,6 +130,7 @@
     emerald: '#34d399',
     amber: '#f59e0b',
     rose: '#f472b6',
+    favourite :'#423d40'
   };
 
   function hexToRgba(hex, alpha) {
@@ -155,6 +168,10 @@
   let clipQuery = '';
   let notesQuery = '';
   let searchQuery = '';
+  let freqQuery = '';
+  let speedRunning = false;
+  let rouletteSpinning = false;
+  let rouletteAngle = 0;
   let collapseHoldUntil = 0;
 
   // ---------- persisted frontend state ----------
@@ -193,6 +210,9 @@
           tag: '#ideas',
         },
       ],
+      speedHistory: [],
+      roulettePrompt: '',
+      rouletteOptions: ['Deep Work', 'Quick Break', 'Clear Inbox'],
       clipboard: [
         { id: 'clip-1', title: 'hello@mello.app', meta: 'Pinned', text: 'hello@mello.app', pinned: true },
         { id: 'clip-2', title: 'npm run build', meta: 'Terminal', text: 'npm run build', pinned: false },
@@ -217,6 +237,9 @@
         if (!Array.isArray(merged.tasks)) merged.tasks = base.tasks;
         if (!Array.isArray(merged.notes)) merged.notes = base.notes;
         if (!Array.isArray(merged.clipboard)) merged.clipboard = base.clipboard;
+        if (!Array.isArray(merged.speedHistory)) merged.speedHistory = [];
+        if (!Array.isArray(merged.rouletteOptions)) merged.rouletteOptions = base.rouletteOptions;
+        if (typeof merged.roulettePrompt !== 'string') merged.roulettePrompt = '';
         if (!MODULES[merged.tab]) merged.tab = 'home';
         merged.ui = 'collapsed';
         return merged;
@@ -430,9 +453,11 @@
       t.session = (t.session % t.sessions) + 1;
       t.mode = 'short';
       t.remaining = MODES.short;
+      t.totalSeconds = MODES.short;
     } else {
       t.mode = 'focus';
       t.remaining = MODES.focus;
+      t.totalSeconds = MODES.focus;
     }
     save();
     patchTimerUI();
@@ -449,7 +474,7 @@
       t.lastTick = null;
       stopTimerTicks();
     } else {
-      if (t.remaining <= 0) t.remaining = MODES[t.mode];
+      if (t.remaining <= 0) t.remaining = t.totalSeconds || MODES[t.mode] || MODES.focus;
       t.running = true;
       t.endAt = Date.now() + t.remaining * 1000;
       t.lastTick = Date.now();
@@ -470,9 +495,12 @@
 
     const timeEl = document.getElementById('timer-time');
     if (!timeEl) return;
-    const dur = MODES[t.mode] || 1;
+    const dur = t.totalSeconds || MODES[t.mode] || 1;
     const frac = Math.min(1, Math.max(0, t.remaining / dur));
     timeEl.textContent = clockStr(t.remaining);
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === t.mode);
+    });
     const ring = document.getElementById('timer-ring');
     if (ring) ring.style.strokeDashoffset = String(RING_LENGTH * (1 - frac));
     const tog = document.getElementById('timer-toggle');
@@ -1161,8 +1189,9 @@
     view.querySelector('#timer-skip').addEventListener('click', () => {
       const t = state.timer;
       if (t.mode === 'focus') t.session = (t.session % t.sessions) + 1;
-      t.mode = NEXT_MODE[t.mode];
+      t.mode = NEXT_MODE[t.mode] || 'focus';
       t.remaining = MODES[t.mode];
+      t.totalSeconds = MODES[t.mode];
       if (t.running) {
         t.endAt = Date.now() + t.remaining * 1000;
         t.lastTick = Date.now();
@@ -1177,6 +1206,7 @@
         if (!MODES[mode]) return;
         state.timer.mode = mode;
         state.timer.remaining = MODES[mode];
+        state.timer.totalSeconds = MODES[mode];
         if (state.timer.running) {
           state.timer.endAt = Date.now() + state.timer.remaining * 1000;
           state.timer.lastTick = Date.now();
@@ -1185,6 +1215,36 @@
         patchTimerUI();
         updatePill();
       });
+    });
+
+    const customInput = view.querySelector('#timer-custom-mins');
+    const customSetBtn = view.querySelector('#timer-custom-set');
+    const applyCustomTime = () => {
+      const mins = Math.round(Number(customInput.value));
+      if (!Number.isFinite(mins) || mins < 1 || mins > 240) {
+        showToast('Enter 1 to 240 minutes');
+        return;
+      }
+      const secs = mins * 60;
+      state.timer.mode = 'custom';
+      state.timer.totalSeconds = secs;
+      state.timer.remaining = secs;
+      if (state.timer.running) {
+        state.timer.endAt = Date.now() + secs * 1000;
+        state.timer.lastTick = Date.now();
+      }
+      customInput.value = '';
+      save();
+      patchTimerUI();
+      updatePill();
+      showToast('Timer set to ' + mins + 'm');
+    };
+    customSetBtn.addEventListener('click', applyCustomTime);
+    customInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyCustomTime();
+      }
     });
     patchTimerUI();
   }
@@ -1511,9 +1571,397 @@
     loadCalendar();
   }
 
+  function bindSpeed(view) {
+    const statusEl = view.querySelector('#speed-status');
+    const downEl = view.querySelector('#speed-down');
+    const upEl = view.querySelector('#speed-up');
+    const pingEl = view.querySelector('#speed-ping');
+    const runBtn = view.querySelector('#speed-run-btn');
+    const pingBtn = view.querySelector('#speed-ping-btn');
+    const clearBtn = view.querySelector('#speed-clear');
+    const histEl = view.querySelector('#speed-history');
+
+    function renderLatestAndHistory() {
+      const latest = state.speedHistory[0];
+      if (latest) {
+        downEl.textContent = latest.download_mbps != null ? latest.download_mbps.toFixed(1) : '--';
+        upEl.textContent = latest.upload_mbps != null ? latest.upload_mbps.toFixed(1) : '--';
+        pingEl.textContent = latest.ping_ms != null ? String(Math.round(latest.ping_ms)) : '--';
+      } else {
+        downEl.textContent = '--';
+        upEl.textContent = '--';
+        pingEl.textContent = '--';
+      }
+
+      histEl.replaceChildren();
+      if (state.speedHistory.length === 0) {
+        histEl.innerHTML = '<div class="empty-msg">No speed tests yet</div>';
+        return;
+      }
+      for (const item of state.speedHistory) {
+        const row = document.createElement('div');
+        row.className = 'speed-hist-row';
+        const d = item.download_mbps != null ? `${item.download_mbps.toFixed(1)}↓` : '--↓';
+        const u = item.upload_mbps != null ? `${item.upload_mbps.toFixed(1)}↑` : '--↑';
+        const p = item.ping_ms != null ? `${Math.round(item.ping_ms)}ms` : '--ms';
+        row.innerHTML = `<span class="speed-hist-vals">${d} · ${u} · ${p}</span><span class="speed-hist-time">${item.time}</span>`;
+        histEl.append(row);
+      }
+    }
+
+    async function runTest(pingOnly) {
+      if (speedRunning) return;
+      if (!invoke) {
+        showToast('Speed test requires Tauri backend');
+        return;
+      }
+      speedRunning = true;
+      runBtn.disabled = true;
+      pingBtn.disabled = true;
+      statusEl.textContent = pingOnly ? 'Pinging...' : 'Testing...';
+      try {
+        const res = await invoke('run_speed_test', { pingOnly });
+        const now = new Date();
+        const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        state.speedHistory.unshift({
+          download_mbps: res.download_mbps,
+          upload_mbps: res.upload_mbps,
+          ping_ms: res.ping_ms,
+          time,
+        });
+        state.speedHistory = state.speedHistory.slice(0, 8);
+        save();
+        renderLatestAndHistory();
+        if (res.error) {
+          statusEl.textContent = 'Partial';
+          showToast(res.error);
+        } else {
+          statusEl.textContent = res.server || 'Done';
+          showToast(pingOnly ? `Ping ${Math.round(res.ping_ms || 0)} ms` : 'Speed test complete');
+        }
+      } catch (err) {
+        statusEl.textContent = 'Error';
+        showToast(String(err));
+      } finally {
+        speedRunning = false;
+        runBtn.disabled = false;
+        pingBtn.disabled = false;
+      }
+    }
+
+    runBtn.addEventListener('click', () => runTest(false));
+    pingBtn.addEventListener('click', () => runTest(true));
+    clearBtn.addEventListener('click', () => {
+      state.speedHistory = [];
+      save();
+      renderLatestAndHistory();
+    });
+
+    renderLatestAndHistory();
+  }
+
+  function bindFrequent(view) {
+    const searchEl = view.querySelector('#freq-search');
+    const refreshBtn = view.querySelector('#freq-refresh');
+    const listEl = view.querySelector('#freq-list');
+    let allApps = [];
+
+    searchEl.value = freqQuery;
+
+    function render() {
+      const q = freqQuery.trim().toLowerCase();
+      listEl.replaceChildren();
+      const filtered = q
+        ? allApps.filter(
+            (a) =>
+              a.name.toLowerCase().includes(q) ||
+              a.category.toLowerCase().includes(q) ||
+              a.id.toLowerCase().includes(q),
+          )
+        : allApps.slice(0, 24);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty-msg">No matching apps</div>';
+        return;
+      }
+
+      for (const app of filtered) {
+        const card = document.createElement('div');
+        card.className = 'freq-item';
+
+        const launchBtn = document.createElement('button');
+        launchBtn.type = 'button';
+        launchBtn.className = 'freq-launch-btn';
+        launchBtn.title = `Launch ${app.name}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'freq-badge' + (app.running ? ' running' : '');
+        badge.textContent = app.name.slice(0, 1).toUpperCase();
+
+        const meta = document.createElement('div');
+        meta.className = 'freq-meta';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'freq-name';
+        nameEl.textContent = app.name;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'freq-sub';
+        const parts = [];
+        if (app.count > 0) parts.push(`${app.count}×`);
+        if (app.running) parts.push('Running');
+        parts.push(app.category);
+        subEl.textContent = parts.join(' · ');
+
+        meta.append(nameEl, subEl);
+        launchBtn.append(badge, meta);
+        launchBtn.addEventListener('click', async () => {
+          if (!invoke) return;
+          try {
+            allApps = await invoke('launch_desktop_app', { id: app.id });
+            showToast(`Launched ${app.name}`);
+            render();
+          } catch (err) {
+            showToast(String(err));
+          }
+        });
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'freq-pin-btn' + (app.pinned ? ' pinned' : '');
+        pinBtn.title = app.pinned ? 'Unpin app' : 'Pin app';
+        pinBtn.textContent = app.pinned ? '★' : '☆';
+        pinBtn.addEventListener('click', async () => {
+          if (!invoke) return;
+          try {
+            allApps = await invoke('toggle_pin_desktop_app', { id: app.id });
+            render();
+          } catch (err) {
+            showToast(String(err));
+          }
+        });
+
+        card.append(launchBtn, pinBtn);
+        listEl.append(card);
+      }
+    }
+
+    async function load() {
+      if (!invoke) {
+        listEl.innerHTML = '<div class="empty-msg">Requires Tauri backend</div>';
+        return;
+      }
+      try {
+        allApps = await invoke('list_frequent_apps');
+        render();
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-msg">${String(err)}</div>`;
+      }
+    }
+
+    searchEl.addEventListener('input', () => {
+      freqQuery = searchEl.value;
+      render();
+    });
+    refreshBtn.addEventListener('click', load);
+    load();
+  }
+
+  function bindRoulette(view) {
+    const promptEl = view.querySelector('#roulette-prompt');
+    const optInput = view.querySelector('#roulette-option-input');
+    const addBtn = view.querySelector('#roulette-add-btn');
+    const clearBtn = view.querySelector('#roulette-clear');
+    const chipsEl = view.querySelector('#roulette-options');
+    const svgEl = view.querySelector('#roulette-svg');
+    const resultEl = view.querySelector('#roulette-result');
+    const spinBtn = view.querySelector('#roulette-spin-btn');
+
+    const PALETTE = ['#0a84ff', '#30d158', '#ffb830', '#7d67ff', '#ff5c6c', '#38bdf8', '#34d399', '#f472b6'];
+    const PRESETS = {
+      yesno: ['Yes', 'No'],
+      food: ['Pizza', 'Ramen', 'Tacos', 'Salad', 'Burgers'],
+      break: ['Walk 10m', 'Coffee', 'Stretch', 'Water', 'Power Nap'],
+    };
+
+    promptEl.value = state.roulettePrompt || '';
+    svgEl.style.transform = `rotate(${rouletteAngle}deg)`;
+
+    function addOptionsFromText(raw) {
+      const items = raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (items.length === 0) return;
+      for (const item of items) {
+        if (!state.rouletteOptions.includes(item)) {
+          state.rouletteOptions.push(item);
+        }
+      }
+      save();
+      render();
+    }
+
+    function drawWheel() {
+      const opts = state.rouletteOptions;
+      svgEl.replaceChildren();
+      const ns = 'http://www.w3.org/2000/svg';
+      if (opts.length === 0) {
+        const c = document.createElementNS(ns, 'circle');
+        c.setAttribute('cx', '60');
+        c.setAttribute('cy', '60');
+        c.setAttribute('r', '56');
+        c.setAttribute('fill', 'rgba(255,255,255,0.06)');
+        c.setAttribute('stroke', 'rgba(255,255,255,0.14)');
+        c.setAttribute('stroke-width', '2');
+        svgEl.append(c);
+        return;
+      }
+
+      if (opts.length === 1) {
+        const c = document.createElementNS(ns, 'circle');
+        c.setAttribute('cx', '60');
+        c.setAttribute('cy', '60');
+        c.setAttribute('r', '56');
+        c.setAttribute('fill', PALETTE[0]);
+        svgEl.append(c);
+      } else {
+        const step = (2 * Math.PI) / opts.length;
+        for (let i = 0; i < opts.length; i++) {
+          const a0 = i * step - Math.PI / 2;
+          const a1 = (i + 1) * step - Math.PI / 2;
+          const x0 = 60 + 56 * Math.cos(a0);
+          const y0 = 60 + 56 * Math.sin(a0);
+          const x1 = 60 + 56 * Math.cos(a1);
+          const y1 = 60 + 56 * Math.sin(a1);
+          const large = step > Math.PI ? 1 : 0;
+
+          const path = document.createElementNS(ns, 'path');
+          path.setAttribute('d', `M60,60 L${x0.toFixed(2)},${y0.toFixed(2)} A56,56 0 ${large},1 ${x1.toFixed(2)},${y1.toFixed(2)} Z`);
+          path.setAttribute('fill', PALETTE[i % PALETTE.length]);
+          path.setAttribute('stroke', 'rgba(11,12,16,0.7)');
+          path.setAttribute('stroke-width', '1.2');
+          svgEl.append(path);
+        }
+      }
+
+      const hub = document.createElementNS(ns, 'circle');
+      hub.setAttribute('cx', '60');
+      hub.setAttribute('cy', '60');
+      hub.setAttribute('r', '10');
+      hub.setAttribute('fill', '#0b0c10');
+      hub.setAttribute('stroke', 'rgba(255,255,255,0.28)');
+      hub.setAttribute('stroke-width', '2');
+      svgEl.append(hub);
+    }
+
+    function render() {
+      chipsEl.replaceChildren();
+      state.rouletteOptions.forEach((opt, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'roulette-chip';
+        const dot = document.createElement('span');
+        dot.style.cssText = `width:6px;height:6px;border-radius:99px;flex-shrink:0;background:${PALETTE[idx % PALETTE.length]}`;
+        const label = document.createElement('span');
+        label.textContent = opt;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.textContent = '×';
+        rm.title = 'Remove';
+        rm.addEventListener('click', () => {
+          state.rouletteOptions.splice(idx, 1);
+          save();
+          render();
+        });
+        chip.append(dot, label, rm);
+        chipsEl.append(chip);
+      });
+      drawWheel();
+    }
+
+    promptEl.addEventListener('input', () => {
+      state.roulettePrompt = promptEl.value;
+      save();
+    });
+
+    addBtn.addEventListener('click', () => {
+      addOptionsFromText(optInput.value);
+      optInput.value = '';
+      optInput.focus();
+    });
+
+    optInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addOptionsFromText(optInput.value);
+        optInput.value = '';
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      state.rouletteOptions = [];
+      save();
+      resultEl.classList.remove('winner');
+      resultEl.textContent = 'Add options & spin';
+      render();
+    });
+
+    for (const btn of view.querySelectorAll('[data-preset]')) {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.preset;
+        if (kind === 'tasks') {
+          const undone = state.tasks.filter((t) => !t.done).map((t) => t.title);
+          state.rouletteOptions = undone.length ? undone : state.tasks.map((t) => t.title);
+        } else if (PRESETS[kind]) {
+          state.rouletteOptions = [...PRESETS[kind]];
+        }
+        save();
+        resultEl.classList.remove('winner');
+        resultEl.textContent = 'Ready to spin';
+        render();
+      });
+    }
+
+    spinBtn.addEventListener('click', () => {
+      if (rouletteSpinning) return;
+      const opts = state.rouletteOptions;
+      if (opts.length === 0) {
+        showToast('Add at least one option');
+        return;
+      }
+      rouletteSpinning = true;
+      spinBtn.disabled = true;
+      resultEl.classList.remove('winner');
+      resultEl.textContent = 'Spinning...';
+
+      const winIdx = Math.floor(Math.random() * opts.length);
+      const sliceDeg = 360 / opts.length;
+      const targetCenter = winIdx * sliceDeg + sliceDeg / 2;
+      // Rotate so targetCenter aligns with 0deg (top pointer)
+      const desiredMod = (360 - targetCenter) % 360;
+      const currentMod = ((rouletteAngle % 360) + 360) % 360;
+      const delta = (desiredMod - currentMod + 360) % 360;
+      rouletteAngle += 360 * 5 + delta;
+      svgEl.style.transform = `rotate(${rouletteAngle}deg)`;
+
+      setTimeout(() => {
+        rouletteSpinning = false;
+        spinBtn.disabled = false;
+        const winner = opts[winIdx];
+        const prefix = state.roulettePrompt.trim() ? `${state.roulettePrompt.trim()}: ` : '';
+        resultEl.textContent = winner;
+        resultEl.title = `${prefix}${winner}`;
+        resultEl.classList.add('winner');
+        showToast(`Decision: ${winner}`);
+      }, 2450);
+    });
+
+    render();
+  }
+
   function bindApps(view) {
     const grid = view.querySelector('#apps-grid');
-    const keys = ['home', 'music', 'volume', 'clipboard', 'calculator', 'revenue', 'focus', 'tasks', 'notes', 'calendar', 'settings', 'search'];
+    const keys = ['home', 'music', 'volume', 'clipboard', 'calculator', 'revenue', 'focus', 'tasks', 'notes', 'calendar', 'speed', 'frequent', 'roulette', 'settings', 'search'];
     for (const key of keys) {
       const mod = MODULES[key];
       const tile = document.createElement('button');
@@ -1720,6 +2168,9 @@
     else if (name === 'tasks') bindTasks(view);
     else if (name === 'notes') bindNotes(view);
     else if (name === 'calendar') bindCalendar(view);
+    else if (name === 'speed') bindSpeed(view);
+    else if (name === 'frequent') bindFrequent(view);
+    else if (name === 'roulette') bindRoulette(view);
     else if (name === 'apps') bindApps(view);
     else if (name === 'search') bindSearch(view);
     else if (name === 'settings') bindSettings(view);

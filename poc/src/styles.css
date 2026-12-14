@@ -1819,3 +1819,373 @@ body[data-media="playing"] .pill-eq span:nth-child(4),
     font-size: 24px;
   }
 }
+
+/* =========================================================
+   14. INTERNET SPEED CHECKER
+   ========================================================= */
+.speed-layout {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  min-height: 0;
+  height: 100%;
+}
+
+.speed-main-card,
+.speed-history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+}
+
+.speed-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.speed-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  text-align: center;
+}
+
+.speed-label {
+  font-size: 9.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.speed-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.15;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-unit {
+  font-size: 9.5px;
+  color: var(--muted-2);
+}
+
+.speed-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.speed-actions .btn-blue {
+  flex: 1;
+}
+
+.speed-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10.5px;
+}
+
+.speed-hist-vals {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-hist-time {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+/* =========================================================
+   15. FREQUENTLY USED APPS
+   ========================================================= */
+.freq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+
+.freq-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  transition: background 0.14s, border-color 0.14s;
+  min-width: 0;
+}
+
+.freq-item:hover {
+  background: var(--card-hover);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.freq-launch-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.freq-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--blue);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.freq-badge.running::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--green);
+  border: 1px solid var(--bg-panel);
+}
+
+.freq-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.freq-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.freq-sub {
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.freq-pin-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--muted-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+  transition: color 0.14s, background 0.14s;
+}
+
+.freq-pin-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.freq-pin-btn.pinned {
+  color: var(--amber);
+}
+
+/* =========================================================
+   16. DECISION ENGINE ROULETTE
+   ========================================================= */
+.roulette-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 8px;
+  min-height: 0;
+  height: 100%;
+}
+
+.roulette-input-card,
+.roulette-wheel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+
+.roulette-prompt,
+.roulette-add-row input {
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: var(--text);
+}
+
+.roulette-prompt:focus,
+.roulette-add-row input:focus {
+  border-color: var(--blue);
+}
+
+.roulette-add-row {
+  display: flex;
+  gap: 5px;
+}
+
+.roulette-add-row .pill-btn {
+  padding: 0 9px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.roulette-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.roulette-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-content: flex-start;
+}
+
+.roulette-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: var(--text);
+  max-width: 100%;
+}
+
+.roulette-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.roulette-chip button {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.roulette-chip button:hover {
+  color: var(--red);
+}
+
+.roulette-wheel-card {
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 9px;
+}
+
+.roulette-wheel-wrap {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.roulette-pointer {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid var(--amber);
+  z-index: 2;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.roulette-svg {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  transition: transform 2.4s cubic-bezier(0.16, 1, 0.24, 1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.roulette-result {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.roulette-result.winner {
+  color: var(--amber);
+  background: rgba(255, 184, 48, 0.12);
+}
+
+.roulette-spin-btn {
+  width: 100%;
+  height: 24px;
+}
+
+.focus-custom-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.focus-custom-row input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11px;
+}

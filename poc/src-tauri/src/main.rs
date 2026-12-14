@@ -1,40 +1,51 @@
-// Mello's native window controller & Linux desktop integration layer.
+// Mello's native window controller & cross-platform desktop integration layer.
 //
 // The widget is ONE borderless, always-on-top, transparent Tauri window.
 // It rests as a compact dynamic pill at the top-center of the desktop, expands
-// into the ~496x248 Control Center panel on click, and hides to the system tray
+// into the ~500x240 Control Center panel on click, and hides to the system tray
 // (without terminating) when dismissed via Power/Hide.
 
+mod apps;
 mod calendar;
 mod config;
 mod geometry;
+#[cfg(target_os = "linux")]
 mod hypr;
 mod system;
 
+use std::collections::HashMap;
 use std::io::{Read, Write};
+#[cfg(not(unix))]
+use std::net::{TcpListener, TcpStream};
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use apps::{launch_app, list_apps, load_usage, toggle_pin, AppUsage, DesktopApp};
 use calendar::{
     collect_due_reminders, current_local_date_time, load_events, parse_hhmm, save_events,
     send_desktop_notification, sort_events, validate_date, CalendarEvent, NewCalendarEvent,
 };
 use config::{Anchor, MonitorChoice, Point, Settings, Size};
 use geometry::{adapt_size_to_area, anchor_position, around_logo, clamp_to_area, Rect};
+#[cfg(target_os = "linux")]
 use hypr::{Client, Hyprland, Monitor};
 use serde::Deserialize;
 use system::{
-    AudioState, CpuSampler, MediaState, RevenuePayload, RevenueState, SystemStats,
+    run_speed_test as exec_speed_test, AudioState, CpuSampler, MediaState, RevenuePayload,
+    RevenueState, SpeedTestResult, SystemStats,
 };
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
 
+#[cfg(target_os = "linux")]
 const VERIFY_DELAY: Duration = Duration::from_millis(90);
+#[cfg(target_os = "linux")]
 const CLIENT_WAIT: Duration = Duration::from_millis(2000);
 const DRAG_POLL: Duration = Duration::from_millis(120);
 const DRAG_SETTLE: Duration = Duration::from_millis(250);
@@ -44,6 +55,7 @@ fn log(message: impl std::fmt::Display) {
     eprintln!("[mello] {message}");
 }
 
+#[cfg(unix)]
 fn ipc_socket_path() -> PathBuf {
     if let Ok(rt) = std::env::var("XDG_RUNTIME_DIR") {
         if !rt.is_empty() {
@@ -51,6 +63,18 @@ fn ipc_socket_path() -> PathBuf {
         }
     }
     std::env::temp_dir().join("mello-poc.sock")
+}
+
+#[cfg(not(unix))]
+fn ipc_port_path() -> PathBuf {
+    std::env::temp_dir().join("mello-poc.port")
+}
+
+fn cleanup_ipc_endpoint() {
+    #[cfg(unix)]
+    let _ = std::fs::remove_file(ipc_socket_path());
+    #[cfg(not(unix))]
+    let _ = std::fs::remove_file(ipc_port_path());
 }
 
 /// Try forwarding a CLI action (`--show`, `--toggle`, `--panel`, `--collapse`,
@@ -67,12 +91,30 @@ fn try_forward_cli_action() -> Option<String> {
         }
     }
     let cmd = action?;
-    let sock = ipc_socket_path();
-    if let Ok(mut stream) = UnixStream::connect(&sock) {
-        let _ = stream.write_all(cmd.as_bytes());
-        let _ = stream.flush();
-        std::process::exit(0);
+
+    #[cfg(unix)]
+    {
+        let sock = ipc_socket_path();
+        if let Ok(mut stream) = UnixStream::connect(&sock) {
+            let _ = stream.write_all(cmd.as_bytes());
+            let _ = stream.flush();
+            std::process::exit(0);
+        }
     }
+
+    #[cfg(not(unix))]
+    {
+        if let Ok(raw) = std::fs::read_to_string(ipc_port_path()) {
+            if let Ok(port) = raw.trim().parse::<u16>() {
+                if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) {
+                    let _ = stream.write_all(cmd.as_bytes());
+                    let _ = stream.flush();
+                    std::process::exit(0);
+                }
+            }
+        }
+    }
+
     Some(cmd)
 }
 
@@ -81,6 +123,7 @@ pub struct Controller {
     config_dir: Option<PathBuf>,
     config_path: Option<PathBuf>,
     collapsed: AtomicBool,
+    #[cfg(target_os = "linux")]
     hypr: Option<Hyprland>,
     monitor: Mutex<Option<String>>,
     position: Mutex<Option<Point>>,
@@ -88,7 +131,10 @@ pub struct Controller {
     ready: AtomicBool,
     cpu_sampler: Mutex<CpuSampler>,
     events: Mutex<Vec<CalendarEvent>>,
+    app_usage: Mutex<HashMap<String, AppUsage>>,
+    #[cfg(target_os = "linux")]
     last_external_focus: Mutex<Option<(String, String)>>,
+    #[cfg(target_os = "linux")]
     our_class: Mutex<Option<String>>,
 }
 
@@ -131,6 +177,7 @@ impl Controller {
             settings.monitor,
         ));
 
+        #[cfg(target_os = "linux")]
         let hypr = match Hyprland::connect() {
             Ok(hypr) => {
                 log(format!("Hyprland IPC ready ({:?} dispatchers)", hypr.dialect()));
@@ -145,6 +192,7 @@ impl Controller {
         };
 
         let initial_events = load_events(config_dir.as_deref());
+        let initial_usage = load_usage(config_dir.as_deref());
 
         Self {
             position: Mutex::new(settings.position),
@@ -152,13 +200,17 @@ impl Controller {
             config_dir,
             config_path,
             collapsed,
+            #[cfg(target_os = "linux")]
             hypr,
             monitor: Mutex::new(None),
             state: Mutex::new(start_state.to_string()),
             ready: AtomicBool::new(false),
             cpu_sampler: Mutex::new(CpuSampler::default()),
             events: Mutex::new(initial_events),
+            app_usage: Mutex::new(initial_usage),
+            #[cfg(target_os = "linux")]
             last_external_focus: Mutex::new(None),
+            #[cfg(target_os = "linux")]
             our_class: Mutex::new(None),
         }
     }
@@ -213,6 +265,7 @@ impl Controller {
         }
     }
 
+    #[cfg(target_os = "linux")]
     fn record_external_focus(&self, active: Option<(String, String)>) {
         let Some((addr, class)) = active else {
             return;
@@ -231,6 +284,7 @@ impl Controller {
         }
     }
 
+    #[cfg(target_os = "linux")]
     fn return_external_focus(&self, hypr: &Hyprland) {
         let our_class = self
             .our_class
@@ -264,6 +318,7 @@ impl Controller {
             if let Err(e) = window.hide() {
                 return Err(format!("hide: {e}"));
             }
+            #[cfg(target_os = "linux")]
             if let Some(hypr) = &self.hypr {
                 self.return_external_focus(hypr);
             }
@@ -274,8 +329,10 @@ impl Controller {
 
         let settings = self.settings_snapshot();
         let base_size = settings.dims(state);
+        #[cfg(target_os = "linux")]
         let previous = self.state();
 
+        #[cfg(target_os = "linux")]
         if let Some(hypr) = &self.hypr {
             if self.ready.load(Ordering::SeqCst) && state == "panel" {
                 self.record_external_focus(hypr.active_window());
@@ -286,17 +343,25 @@ impl Controller {
             window.show().map_err(|e| format!("show: {e}"))?;
         }
 
-        match &self.hypr {
-            Some(hypr) => {
-                let activation = previous == "hidden" || previous == "idle";
-                self.apply_hyprland(window, hypr, &settings, base_size, state, activation)?;
-                if self.ready.load(Ordering::SeqCst) && state == "collapsed" {
-                    self.return_external_focus(hypr);
+        #[cfg(target_os = "linux")]
+        {
+            match &self.hypr {
+                Some(hypr) => {
+                    let activation = previous == "hidden" || previous == "idle";
+                    self.apply_hyprland(window, hypr, &settings, base_size, state, activation)?;
+                    if self.ready.load(Ordering::SeqCst) && state == "collapsed" {
+                        self.return_external_focus(hypr);
+                    }
+                    Ok(())
                 }
-                Ok(())
-            }
-            None => self.apply_without_compositor(window, &settings, base_size, state),
-        }?;
+                None => self.apply_without_compositor(window, &settings, base_size, state),
+            }?;
+        }
+
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.apply_without_compositor(window, &settings, base_size, state)?;
+        }
 
         self.set_state(state);
         let _ = window.emit("mello-state-changed", state);
@@ -317,6 +382,7 @@ impl Controller {
         }
     }
 
+    #[cfg(target_os = "linux")]
     fn apply_hyprland(
         &self,
         window: &WebviewWindow,
@@ -378,6 +444,7 @@ impl Controller {
         self.confirm(hypr, &address, size, (x, y))
     }
 
+    #[cfg(target_os = "linux")]
     fn confirm(
         &self,
         hypr: &Hyprland,
@@ -426,6 +493,7 @@ impl Controller {
         ))
     }
 
+    #[cfg(target_os = "linux")]
     fn resolve_monitor(
         &self,
         hypr: &Hyprland,
@@ -484,29 +552,45 @@ impl Controller {
         base_size: Size,
         state: &str,
     ) -> Result<(), String> {
-        let scale = window.scale_factor().map_err(|e| format!("scale_factor: {e}"))?;
-        let area = match window
-            .current_monitor()
-            .map_err(|e| format!("current_monitor: {e}"))?
-        {
+        let monitor = match settings.monitor {
+            MonitorChoice::Primary => window
+                .primary_monitor()
+                .map_err(|e| format!("primary_monitor: {e}"))?
+                .or_else(|| window.current_monitor().ok().flatten()),
+            _ => window
+                .current_monitor()
+                .map_err(|e| format!("current_monitor: {e}"))?
+                .or_else(|| window.primary_monitor().ok().flatten()),
+        };
+
+        let (area, scale) = match monitor {
             Some(monitor) => {
                 let position = monitor.position();
                 let logical_scale = monitor.scale_factor();
                 let physical = monitor.size();
-                Rect {
-                    x: (position.x as f64 / logical_scale).round() as i64,
-                    y: (position.y as f64 / logical_scale).round() as i64,
-                    w: (physical.width as f64 / logical_scale).round() as i64,
-                    h: (physical.height as f64 / logical_scale).round() as i64,
-                }
+                (
+                    Rect {
+                        x: (position.x as f64 / logical_scale).round() as i64,
+                        y: (position.y as f64 / logical_scale).round() as i64,
+                        w: (physical.width as f64 / logical_scale).round() as i64,
+                        h: (physical.height as f64 / logical_scale).round() as i64,
+                    },
+                    logical_scale,
+                )
             }
-            None => Rect {
-                x: 0,
-                y: 0,
-                w: 1920,
-                h: 1080,
-            },
+            None => (
+                Rect {
+                    x: 0,
+                    y: 0,
+                    w: 1920,
+                    h: 1080,
+                },
+                window.scale_factor().unwrap_or(1.0),
+            ),
         };
+
+        let _ = window.set_always_on_top(settings.always_on_top);
+        let _ = window.set_skip_taskbar(true);
 
         let size = adapt_size_to_area(area, base_size, settings.adaptive_size, state == "panel");
         if let Err(e) = window.set_size(LogicalSize::new(size.width as f64, size.height as f64)) {
@@ -522,10 +606,77 @@ impl Controller {
         Ok(())
     }
 
-    fn watch_drag(&self) {
-        let Some(hypr) = &self.hypr else {
+    fn watch_drag(&self, window: WebviewWindow) {
+        #[cfg(target_os = "linux")]
+        if let Some(hypr) = &self.hypr {
+            self.watch_drag_hyprland(hypr);
+            return;
+        }
+
+        let idle = self.settings_snapshot().idle;
+        let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+        let Ok(start_phys) = window.outer_position() else {
             return;
         };
+        let start = (
+            (start_phys.x as f64 / scale).round() as i64,
+            (start_phys.y as f64 / scale).round() as i64,
+        );
+
+        let deadline = Instant::now() + DRAG_WATCH;
+        let mut last = start;
+        let mut moved = false;
+        let mut stable_since = Instant::now();
+        loop {
+            std::thread::sleep(DRAG_POLL);
+            if Instant::now() >= deadline {
+                break;
+            }
+            if let Ok(sz) = window.outer_size() {
+                let lw = (sz.width as f64 / scale).round() as u32;
+                let lh = (sz.height as f64 / scale).round() as u32;
+                if lw.abs_diff(idle.width) > 4 || lh.abs_diff(idle.height) > 4 {
+                    return;
+                }
+            }
+            let Ok(pos) = window.outer_position() else {
+                return;
+            };
+            let at = (
+                (pos.x as f64 / scale).round() as i64,
+                (pos.y as f64 / scale).round() as i64,
+            );
+            if at != last {
+                last = at;
+                stable_since = Instant::now();
+            }
+            if at != start {
+                moved = true;
+            }
+            if moved && stable_since.elapsed() >= DRAG_SETTLE {
+                break;
+            }
+        }
+
+        if !moved {
+            return;
+        }
+        let at = last;
+        if self.position().map(|p| (p.x, p.y)) == Some(at) {
+            return;
+        }
+        if let Ok(mut slot) = self.position.lock() {
+            *slot = Some(Point { x: at.0, y: at.1 });
+        }
+        if let Ok(mut slot) = self.monitor.lock() {
+            *slot = None;
+        }
+        self.persist();
+        log(format!("pill dropped at ({}, {}); saved", at.0, at.1));
+    }
+
+    #[cfg(target_os = "linux")]
+    fn watch_drag_hyprland(&self, hypr: &Hyprland) {
         let idle = self.settings_snapshot().idle;
         let pid = std::process::id();
         let start = match hypr.client_for_pid(pid) {
@@ -583,6 +734,7 @@ impl Controller {
         log(format!("pill dropped at ({}, {}); saved", at.0, at.1));
     }
 
+    #[cfg(target_os = "linux")]
     fn wait_for_client(&self, hypr: &Hyprland) -> Result<Client, String> {
         let pid = std::process::id();
         let deadline = Instant::now() + CLIENT_WAIT;
@@ -669,7 +821,7 @@ async fn start_drag(
         .start_dragging()
         .map_err(|e| format!("start_dragging: {e}"))?;
     let controller = controller.inner().clone();
-    std::thread::spawn(move || controller.watch_drag());
+    std::thread::spawn(move || controller.watch_drag(window));
     Ok(())
 }
 
@@ -959,6 +1111,80 @@ async fn toggle_calendar_remind(
     Ok(list.clone())
 }
 
+#[tauri::command]
+async fn run_speed_test(ping_only: Option<bool>) -> Result<SpeedTestResult, String> {
+    let ping = ping_only.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || exec_speed_test(ping))
+        .await
+        .map_err(|e| format!("speed test task failed: {e}"))
+}
+
+fn running_window_classes(controller: &Controller) -> Vec<String> {
+    #[cfg(target_os = "linux")]
+    {
+        let Some(hypr) = &controller.hypr else {
+            return Vec::new();
+        };
+        return hypr
+            .clients()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|c| c.class)
+            .filter(|c| !c.is_empty())
+            .collect();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = controller;
+        apps::running_process_names()
+    }
+}
+
+#[tauri::command]
+async fn list_frequent_apps(
+    controller: tauri::State<'_, Arc<Controller>>,
+) -> Result<Vec<DesktopApp>, String> {
+    let usage = controller
+        .app_usage
+        .lock()
+        .map_err(|_| "app usage lock poisoned".to_string())?
+        .clone();
+    let running = running_window_classes(&controller);
+    Ok(list_apps(&usage, &running))
+}
+
+#[tauri::command]
+async fn launch_desktop_app(
+    controller: tauri::State<'_, Arc<Controller>>,
+    id: String,
+) -> Result<Vec<DesktopApp>, String> {
+    let mut usage = controller
+        .app_usage
+        .lock()
+        .map_err(|_| "app usage lock poisoned".to_string())?;
+    launch_app(&id, &mut usage, controller.config_dir.as_deref())?;
+    let snapshot = usage.clone();
+    drop(usage);
+    let running = running_window_classes(&controller);
+    Ok(list_apps(&snapshot, &running))
+}
+
+#[tauri::command]
+async fn toggle_pin_desktop_app(
+    controller: tauri::State<'_, Arc<Controller>>,
+    id: String,
+) -> Result<Vec<DesktopApp>, String> {
+    let mut usage = controller
+        .app_usage
+        .lock()
+        .map_err(|_| "app usage lock poisoned".to_string())?;
+    toggle_pin(&id, &mut usage, controller.config_dir.as_deref());
+    let snapshot = usage.clone();
+    drop(usage);
+    let running = running_window_classes(&controller);
+    Ok(list_apps(&snapshot, &running))
+}
+
 // ---------- Boot, Tray & Reopen IPC ----------
 
 fn build_tray_icon() -> Image<'static> {
@@ -1041,7 +1267,7 @@ fn setup_tray(app: &tauri::AppHandle, controller: &Arc<Controller>, window: &Web
                 let _ = ctrl_menu.apply(&win_menu, "panel");
             }
             "quit" => {
-                let _ = std::fs::remove_file(ipc_socket_path());
+                cleanup_ipc_endpoint();
                 app_handle.exit(0);
             }
             _ => {}
@@ -1064,32 +1290,56 @@ fn setup_tray(app: &tauri::AppHandle, controller: &Arc<Controller>, window: &Web
     }
 }
 
+fn handle_ipc_command(cmd: &str, controller: &Arc<Controller>, window: &WebviewWindow) {
+    let target = match cmd.trim() {
+        "panel" | "show" => Some("panel"),
+        "collapsed" => Some("collapsed"),
+        "hidden" => Some("hidden"),
+        "toggle" => {
+            let cur = controller.state();
+            Some(if cur == "panel" { "collapsed" } else { "panel" })
+        }
+        _ => None,
+    };
+    if let Some(next) = target {
+        let _ = controller.apply(window, next);
+    }
+}
+
 fn spawn_ipc_listener(controller: &Arc<Controller>, window: WebviewWindow) {
     let controller = controller.clone();
     std::thread::spawn(move || {
-        let sock = ipc_socket_path();
-        let _ = std::fs::remove_file(&sock);
-        let Ok(listener) = UnixListener::bind(&sock) else {
-            log(format!("WARN could not bind IPC socket {}", sock.display()));
-            return;
-        };
-        for stream in listener.incoming().flatten() {
-            let mut s = stream;
-            let mut buf = String::new();
-            if s.read_to_string(&mut buf).is_ok() {
-                let cmd = buf.trim();
-                let target = match cmd {
-                    "panel" | "show" => Some("panel"),
-                    "collapsed" => Some("collapsed"),
-                    "hidden" => Some("hidden"),
-                    "toggle" => {
-                        let cur = controller.state();
-                        Some(if cur == "panel" { "collapsed" } else { "panel" })
-                    }
-                    _ => None,
-                };
-                if let Some(next) = target {
-                    let _ = controller.apply(&window, next);
+        #[cfg(unix)]
+        {
+            let sock = ipc_socket_path();
+            let _ = std::fs::remove_file(&sock);
+            let Ok(listener) = UnixListener::bind(&sock) else {
+                log(format!("WARN could not bind IPC socket {}", sock.display()));
+                return;
+            };
+            for stream in listener.incoming().flatten() {
+                let mut s = stream;
+                let mut buf = String::new();
+                if s.read_to_string(&mut buf).is_ok() {
+                    handle_ipc_command(&buf, &controller, &window);
+                }
+            }
+        }
+
+        #[cfg(not(unix))]
+        {
+            let Ok(listener) = TcpListener::bind(("127.0.0.1", 0)) else {
+                log("WARN could not bind local IPC listener");
+                return;
+            };
+            if let Ok(addr) = listener.local_addr() {
+                let _ = std::fs::write(ipc_port_path(), addr.port().to_string());
+            }
+            for stream in listener.incoming().flatten() {
+                let mut s = stream;
+                let mut buf = String::new();
+                if s.read_to_string(&mut buf).is_ok() {
+                    handle_ipc_command(&buf, &controller, &window);
                 }
             }
         }
@@ -1126,6 +1376,7 @@ fn spawn_calendar_scheduler(controller: &Arc<Controller>, window: WebviewWindow)
 fn spawn_boot(controller: &Arc<Controller>, window: WebviewWindow) {
     let controller = controller.clone();
     std::thread::spawn(move || {
+        #[cfg(target_os = "linux")]
         if let Some(hypr) = &controller.hypr {
             controller.record_external_focus(hypr.active_window());
         }
@@ -1152,6 +1403,7 @@ fn spawn_boot(controller: &Arc<Controller>, window: WebviewWindow) {
             }
         }
 
+        #[cfg(target_os = "linux")]
         if initial == "collapsed" {
             if let Some(hypr) = &controller.hypr {
                 controller.return_external_focus(hypr);
@@ -1165,6 +1417,7 @@ fn spawn_boot(controller: &Arc<Controller>, window: WebviewWindow) {
 
 fn main() {
     let cli_override = try_forward_cli_action();
+    #[cfg(target_os = "linux")]
     std::env::set_var("GSETTINGS_BACKEND", "memory");
 
     tauri::Builder::default()
@@ -1197,6 +1450,10 @@ fn main() {
             add_calendar_event,
             delete_calendar_event,
             toggle_calendar_remind,
+            run_speed_test,
+            list_frequent_apps,
+            launch_desktop_app,
+            toggle_pin_desktop_app,
         ])
         .setup(move |app| {
             let controller = Arc::new(Controller::new(

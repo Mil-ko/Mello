@@ -2,19 +2,46 @@
 node_modules/
 dist/
 
-# Rust
+# Rust & Tauri build artifacts
 target/
-
-# Tauri build artifacts
+**/target/
 src-tauri/target/
+*.rs.bk
+*.pdb
 
-# Environment
+# Packaged installers / binaries
+*.exe
+*.msi
+*.AppImage
+*.deb
+*.rpm
+*.dmg
+*.app
+*.wasm
+*.rlib
+*.rmeta
+
+# Environment & local secrets
 .env
 .env.*
+*.key
+*.pem
 
-# Logs
+# Logs & temp
 *.log
+*.tmp
+*.swp
+*~
 
-# OS
+# Local agent / tool state
+.freebuff/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS & Editors
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

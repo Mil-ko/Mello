@@ -111,6 +111,15 @@
           <button class="dock-item" data-tab="calendar" title="Calendar" type="button" aria-label="Calendar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
           </button>
+          <button class="dock-item" data-tab="speed" title="Internet Speed" type="button" aria-label="Internet Speed">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13l4-4"/><path d="M5.6 18.4A9 9 0 1118.4 18.4"/><circle cx="12" cy="13" r="1.5" fill="currentColor"/></svg>
+          </button>
+          <button class="dock-item" data-tab="frequent" title="Frequent Apps" type="button" aria-label="Frequent Apps">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 15.1l-4.8 2.5.9-5.3-3.8-3.7 5.3-.8L12 3z"/></svg>
+          </button>
+          <button class="dock-item" data-tab="roulette" title="Decision Roulette" type="button" aria-label="Decision Roulette">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/><path d="M12 12L5.6 18.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+          </button>
           <button class="dock-item" data-tab="settings" title="Settings" type="button" aria-label="Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
           </button>
@@ -346,6 +355,10 @@
             <button class="seg-btn" type="button" data-mode="short">Short 5</button>
             <button class="seg-btn" type="button" data-mode="long">Long 15</button>
           </div>
+          <div class="focus-custom-row">
+            <input id="timer-custom-mins" type="number" min="1" max="240" placeholder="Custom min" autocomplete="off" />
+            <button class="pill-btn" id="timer-custom-set" type="button">Set</button>
+          </div>
           <div class="focus-linked">
             <span class="linked-label">Task:</span>
             <strong id="linked-name">Finish report</strong>
@@ -494,6 +507,91 @@
           </div>
         </div>
         <div class="scroll-list" id="search-results"></div>
+      </section>
+    </template>
+
+    <!-- 14. INTERNET SPEED CHECKER -->
+    <template id="tpl-speed">
+      <section class="module-view speed-layout" data-view="speed">
+        <div class="cc-card speed-main-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">Internet Speed</span>
+            <span class="source-badge" id="speed-status">Ready</span>
+          </div>
+          <div class="speed-metrics">
+            <div class="speed-stat">
+              <span class="speed-label">Download</span>
+              <strong class="speed-val" id="speed-down">--</strong>
+              <span class="speed-unit">Mbps</span>
+            </div>
+            <div class="speed-stat">
+              <span class="speed-label">Upload</span>
+              <strong class="speed-val" id="speed-up">--</strong>
+              <span class="speed-unit">Mbps</span>
+            </div>
+            <div class="speed-stat">
+              <span class="speed-label">Ping</span>
+              <strong class="speed-val" id="speed-ping">--</strong>
+              <span class="speed-unit">ms</span>
+            </div>
+          </div>
+          <div class="speed-actions">
+            <button class="btn-blue" id="speed-run-btn" type="button">Run Speed Test</button>
+            <button class="pill-btn" id="speed-ping-btn" type="button">Ping Only</button>
+          </div>
+        </div>
+
+        <div class="cc-card speed-history-card">
+          <div class="cc-card-head">
+            <span class="cc-card-title">Recent</span>
+            <button class="mini-text-btn" id="speed-clear" type="button">Clear</button>
+          </div>
+          <div class="scroll-list" id="speed-history"></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- 15. FREQUENTLY USED APPS -->
+    <template id="tpl-frequent">
+      <section class="module-view stack-view" data-view="frequent">
+        <div class="inline-toolbar">
+          <div class="cc-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="freq-search" type="text" placeholder="Search installed apps to launch..." autocomplete="off" />
+          </div>
+          <button class="pill-btn" id="freq-refresh" type="button">Refresh</button>
+        </div>
+        <div class="scroll-list freq-grid" id="freq-list"></div>
+      </section>
+    </template>
+
+    <!-- 16. DECISION ENGINE ROULETTE -->
+    <template id="tpl-roulette">
+      <section class="module-view roulette-layout" data-view="roulette">
+        <div class="cc-card roulette-input-card">
+          <input class="roulette-prompt" id="roulette-prompt" type="text" placeholder="What do you need to decide?" autocomplete="off" />
+          <div class="roulette-add-row">
+            <input id="roulette-option-input" type="text" placeholder="Add option (comma or Enter)..." autocomplete="off" />
+            <button class="pill-btn" id="roulette-add-btn" type="button">+</button>
+          </div>
+          <div class="roulette-presets">
+            <button class="mini-text-btn" type="button" data-preset="yesno">Yes/No</button>
+            <button class="mini-text-btn" type="button" data-preset="food">Food</button>
+            <button class="mini-text-btn" type="button" data-preset="break">Break</button>
+            <button class="mini-text-btn" type="button" data-preset="tasks">Tasks</button>
+            <button class="mini-text-btn" type="button" id="roulette-clear">Clear</button>
+          </div>
+          <div class="scroll-list roulette-chips" id="roulette-options"></div>
+        </div>
+
+        <div class="cc-card roulette-wheel-card">
+          <div class="roulette-wheel-wrap">
+            <div class="roulette-pointer" aria-hidden="true"></div>
+            <svg id="roulette-svg" class="roulette-svg" viewBox="0 0 120 120"></svg>
+          </div>
+          <div class="roulette-result" id="roulette-result">Add options &amp; spin</div>
+          <button class="btn-blue roulette-spin-btn" id="roulette-spin-btn" type="button">Spin Roulette</button>
+        </div>
       </section>
     </template>
 

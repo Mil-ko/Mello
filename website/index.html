@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mello — Floating Desktop Control Center</title>
+  <meta name="description" content="A sleek top-center floating control center for Windows and Linux. Clock, system stats, audio, media, clipboard, apps, tasks, focus timer, and more. $2 one-time." />
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #12151f;
+      --surface-2: #181c29;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f5fa;
+      --muted: #98a2b3;
+      --blue: #0a84ff;
+      --purple: #8b5cf6;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 420px at 50% -10%, rgba(10, 132, 255, 0.16), transparent 65%),
+        radial-gradient(700px 360px at 80% 10%, rgba(139, 92, 246, 0.14), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 72px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 36px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+    .pill-mark {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #12141a; border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+    .eq span { width: 2.5px; border-radius: 2px; background: linear-gradient(180deg, var(--purple), var(--blue)); }
+    .eq span:nth-child(1) { height: 6px; }
+    .eq span:nth-child(2) { height: 12px; }
+    .eq span:nth-child(3) { height: 8px; }
+    .eq span:nth-child(4) { height: 10px; }
+
+    .hero { text-align: center; padding: 24px 0 42px; }
+    .os-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; color: var(--muted);
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .os-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    h1 {
+      margin: 0 auto 14px; max-width: 680px;
+      font-size: clamp(32px, 5vw, 52px); line-height: 1.08; letter-spacing: -0.03em;
+    }
+    .sub {
+      margin: 0 auto 28px; max-width: 560px; color: var(--muted); font-size: 17px;
+    }
+    .cta-box {
+      display: inline-flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .cta-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 14px 26px; border-radius: 12px; border: 0; cursor: pointer;
+      background: linear-gradient(135deg, var(--blue), #2563eb);
+      color: #fff; font-weight: 600; font-size: 16px; text-decoration: none;
+      box-shadow: 0 10px 30px rgba(10, 132, 255, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cta-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(10, 132, 255, 0.45); }
+    .price-pill {
+      background: rgba(255,255,255,0.18); padding: 2px 8px; border-radius: 999px; font-size: 13px;
+    }
+    .os-switch {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted);
+    }
+    .os-switch button {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      padding: 3px 10px; border-radius: 8px; cursor: pointer; font-size: 12px;
+    }
+    .os-switch button.active {
+      color: var(--text); border-color: rgba(10, 132, 255, 0.6); background: rgba(10, 132, 255, 0.12);
+    }
+    .trust { font-size: 12px; color: var(--muted); }
+
+    .preview {
+      margin: 38px auto 48px; max-width: 540px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; box-shadow: 0 24px 70px rgba(0,0,0,0.6);
+    }
+    .preview-top {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--muted); margin-bottom: 12px;
+    }
+    .preview-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; text-align: left;
+    }
+    .card-k { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .card-v { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .bar { height: 5px; background: rgba(255,255,255,0.08); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; border-radius: 4px; }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px; margin-top: 12px;
+    }
+    .feat {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    .feat h3 { margin: 0 0 6px; font-size: 15px; }
+    .feat p { margin: 0; font-size: 13px; color: var(--muted); }
+    footer {
+      margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      font-size: 13px; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span class="pill-mark">
+          <span class="eq"><span></span><span></span><span></span><span></span></span>
+          Mello
+        </span>
+      </div>
+      <div class="trust">Windows 10/11 &amp; Linux</div>
+    </header>
+
+    <section class="hero">
+      <div class="os-badge">
+        <span class="os-dot"></span>
+        <span id="os-detected-label">Detected: checking your OS…</span>
+      </div>
+
+      <h1>Your whole desktop control center in one tiny top-center pill.</h1>
+      <p class="sub">
+        Rests cleanly at the top of your screen. Click to expand system stats, volume, media,
+        clipboard, app launcher, focus timer, tasks, notes, and calendar.
+      </p>
+
+      <div class="cta-box">
+        <a id="buy-btn" class="cta-btn" href="#checkout" target="_blank" rel="noopener">
+          <span id="buy-label">Download Mello</span>
+          <span class="price-pill">$2 once</span>
+        </a>
+
+        <div class="os-switch" aria-label="Choose operating system">
+          <span>Platform:</span>
+          <button type="button" id="btn-windows" data-os="windows">Windows (.exe / .msi)</button>
+          <button type="button" id="btn-linux" data-os="linux">Linux (.AppImage / .deb)</button>
+        </div>
+
+        <div class="trust">
+          One-time payment · Instant download via Polar · Both Windows &amp; Linux builds included
+        </div>
+      </div>
+
+      <div class="preview" aria-hidden="true">
+        <div class="preview-top">
+          <span>Mello Control Center · 500×240</span>
+          <span id="preview-os-tag">Windows &amp; Linux</span>
+        </div>
+        <div class="preview-cards">
+          <div class="card">
+            <div class="card-k">Time</div>
+            <div class="card-v" id="demo-clock">22:15</div>
+            <div class="card-k" style="margin-top:6px;">Top-center anchor</div>
+          </div>
+          <div class="card">
+            <div class="card-k">System</div>
+            <div class="card-v">CPU 14%</div>
+            <div class="bar"><i style="width:36%;background:var(--green)"></i></div>
+          </div>
+          <div class="card">
+            <div class="card-k">Volume &amp; Media</div>
+            <div class="card-v">72%</div>
+            <div class="bar"><i style="width:72%;background:var(--blue)"></i></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="feat">
+        <h3>System &amp; Audio</h3>
+        <p>Live CPU, RAM, battery, master &amp; mic volume sliders, and media playback controls.</p>
+      </div>
+      <div class="feat">
+        <h3>Clipboard &amp; Apps</h3>
+        <p>Quick clipboard history, instant app launcher with pinned favorites, and built-in search.</p>
+      </div>
+      <div class="feat">
+        <h3>Focus, Tasks &amp; Calendar</h3>
+        <p>Pomodoro focus timer in the pill, tasks, quick notes, and scheduled desktop reminders.</p>
+      </div>
+      <div class="feat">
+        <h3>Lightweight &amp; Offline</h3>
+        <p>Built with Rust and Tauri 2. No account required, no subscription, no telemetry.</p>
+      </div>
+    </section>
+
+    <footer>
+      <span>Mello Desktop</span>
+      <span>$2 one-time purchase · Checkout powered by Polar</span>
+    </footer>
+  </div>
+
+  <script>
+    // 1) Paste your Polar.sh Checkout Link here after creating your $2 product in Polar:
+    const POLAR_CHECKOUT_URL = 'https://buy.polar.sh/REPLACE_WITH_YOUR_CHECKOUT_LINK';
+
+    // Optional: if you create separate Polar links per OS, set them here; otherwise both use POLAR_CHECKOUT_URL
+    const CHECKOUT_URLS = {
+      windows: POLAR_CHECKOUT_URL,
+      linux: POLAR_CHECKOUT_URL,
+    };
+
+    function detectOS() {
+      const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+      const ua = navigator.userAgent || '';
+      const s = (p + ' ' + ua).toLowerCase();
+      if (s.includes('win')) return 'windows';
+      return 'linux';
+    }
+
+    let selectedOS = detectOS();
+
+    function renderOS() {
+      const isWin = selectedOS === 'windows';
+      document.getElementById('os-detected-label').textContent =
+        'Detected OS: ' + (isWin ? 'Windows (10 / 11)' : 'Linux (x64)');
+      document.getElementById('buy-label').textContent =
+        isWin ? 'Get Mello for Windows' : 'Get Mello for Linux';
+      document.getElementById('preview-os-tag').textContent =
+        isWin ? 'Windows build (.exe / .msi)' : 'Linux build (.AppImage / .deb)';
+
+      const btn = document.getElementById('buy-btn');
+      btn.href = CHECKOUT_URLS[selectedOS];
+
+      document.getElementById('btn-windows').classList.toggle('active', isWin);
+      document.getElementById('btn-linux').classList.toggle('active', !isWin);
+    }
+
+    document.getElementById('btn-windows').addEventListener('click', () => {
+      selectedOS = 'windows';
+      renderOS();
+    });
+    document.getElementById('btn-linux').addEventListener('click', () => {
+      selectedOS = 'linux';
+      renderOS();
+    });
+
+    renderOS();
+  </script>
+</body>
+</html>
